@@ -9,16 +9,9 @@ public entry endpoints; needs no login.
 import logging
 
 from tools import fpl_client
+from tools.manager import CHIP_NAMES, chips_available, next_gameweek
 
 log = logging.getLogger(__name__)
-
-_CHIP_NAMES = {
-    "wildcard": "Wildcard",
-    "freehit": "Free Hit",
-    "bboost": "Bench Boost",
-    "3xc": "Triple Captain",
-    "manager": "Assistant Manager",
-}
 
 _COLUMNS = ["slot", "player", "team", "pos", "price", "pts", "form", "role", "status"]
 
@@ -31,23 +24,17 @@ def _chips_left(boot: dict, used: list[dict]) -> list[str]:
     so the two sets a season come from the data: a chip used in one window does not count
     against the other, and an unused one lapses when its window closes.
     """
-    windows = boot.get("chips") or []
-    if not windows:
+    if not boot.get("chips"):
         return ["Chips left: unknown (FPL is not listing this season's chips)"]
-    upcoming = next((e["id"] for e in boot.get("events", []) if e.get("is_next")), None)
+    upcoming = next_gameweek(boot)
     if upcoming is None:
         return ["Chips left: none (no gameweeks left to play)"]
 
     now: list[str] = []
     later: dict[tuple[int, int], list[str]] = {}
-    for w in sorted(windows, key=lambda w: (w["start_event"], w["id"])):
+    for w in chips_available(boot, used, upcoming):
         start, stop = w["start_event"], w["stop_event"]
-        if stop < upcoming:
-            continue
-        spent = sum(1 for c in used if c["name"] == w["name"] and start <= c["event"] <= stop)
-        if spent >= w.get("number", 1):
-            continue
-        name = _CHIP_NAMES.get(w["name"], w["name"])
+        name = CHIP_NAMES.get(w["name"], w["name"])
         if start <= upcoming:
             now.append(f"{name} (use by the GW{stop} deadline)")
         else:
@@ -167,11 +154,11 @@ async def get_manager_squad(team_id: int, gameweek: int | None = None) -> str:
             f"the next deadline is GW{upcoming['id']}."
         )
     active = picks.get("active_chip")
-    lines.append(f"Chip played in GW{gw}: {_CHIP_NAMES.get(active, active) if active else 'none'}")
+    lines.append(f"Chip played in GW{gw}: {CHIP_NAMES.get(active, active) if active else 'none'}")
     used = history.get("chips", [])
     if used:
         played = ", ".join(
-            f"{_CHIP_NAMES.get(c['name'], c['name'])} (GW{c['event']})"
+            f"{CHIP_NAMES.get(c['name'], c['name'])} (GW{c['event']})"
             for c in sorted(used, key=lambda c: c["event"])
         )
         lines.append(f"Chips used this season: {played}")
@@ -183,8 +170,8 @@ async def get_manager_squad(team_id: int, gameweek: int | None = None) -> str:
         "",
         (
             "Slots 1-11 are the starting XI, 12-15 the bench. pts/form are current. price is "
-            "the current market price, not your selling price (FPL's public API does not "
-            "expose it and it can be lower), so budget sums are approximate."
+            "the current market price, not your selling price, which can be lower. "
+            "plan_transfers works selling prices out from the team's transfer history."
         ),
     ]
     if stale_b or stale_e or stale_p or stale_h:

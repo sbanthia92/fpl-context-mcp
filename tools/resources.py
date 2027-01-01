@@ -14,7 +14,8 @@ FPL glossary
 
 Positions: GKP goalkeeper, DEF defender, MID midfielder, FWD forward.
 Prices are in £m (the API stores tenths: 100 = £10.0m). They are current market prices:
-a manager's selling price (after FPL's profit rule) is not in the public API and can be lower.
+a manager's selling price (after FPL's profit rule) can be lower. plan_transfers works it out from
+the team's transfer history.
 
 Availability status codes: a available, d doubtful, i injured, s suspended,
 u unavailable (left the club / on loan), n not in squad.
@@ -46,6 +47,9 @@ Which tool answers what:
   get_set_pieces         who takes penalties, free kicks and corners
   get_price_changes      price moves this gameweek and FPL's predicted rises and falls
   get_live_availability  current injuries and suspensions
+  plan_transfers         who to sell and buy over the next 2-8 gameweeks, and if a hit pays
+  plan_chips             the best gameweeks for the chips a manager has left
+  analyse_rivals         a manager against their nearest mini-league rivals
 
 Data limits: FPL serves match-by-match data for the current season only. Past seasons are
 season totals, so "how did X do against Y in earlier seasons" cannot be answered.
