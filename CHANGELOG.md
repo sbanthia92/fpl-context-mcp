@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.2] — 2027-01-01
+
+### Changed
+
+- Documentation only: the README links to the Glama listing, which the Awesome MCP Servers list requires.
+
 ## [0.13.1] — 2027-01-01
 
 ### Changed
