@@ -31,6 +31,7 @@ TIMEOUT_SECONDS = 15
 TTL_BOOTSTRAP = 300
 TTL_FIXTURES = 300
 TTL_ENTRY = 120
+TTL_LEAGUE = 120  # a mini-league table
 TTL_ELEMENT = 300  # a player's per-match history
 TTL_LIVE_FINISHED = 3600  # a finished gameweek's stats barely change (bonus is final)
 TTL_LIVE_ACTIVE = 120

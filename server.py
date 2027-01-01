@@ -11,7 +11,10 @@ public FPL API directly, so ``uvx fpl-context-mcp`` works with zero setup and no
   get_player_history       — a player's matches this season (vs an opponent) and past totals
   get_gameweek_stats       — every player's stats for one gameweek
   get_xpts                 — estimated expected points for a gameweek
-  get_manager_squad        — a manager's squad and chips by FPL team ID
+  get_manager_squad        — a manager's squad, chips used and chips left by FPL team ID
+  get_league_standings     — a mini-league table, or the mini-leagues a manager is in
+  get_set_pieces           — penalty, free-kick and corner takers
+  get_price_changes        — price moves and FPL's predicted rises and falls
   get_live_availability    — current injury/suspension flags
 
 Also exposes MCP prompts (captain_pick, transfer_plan, chip_timing: slash commands in
@@ -50,9 +53,13 @@ from tools.get_fixture_run import get_fixture_run
 from tools.get_fixtures import get_fixtures
 from tools.get_gameweek_stats import SORT_FIELDS as GW_SORT_FIELDS
 from tools.get_gameweek_stats import get_gameweek_stats
+from tools.get_league_standings import get_league_standings
 from tools.get_live_availability import get_live_availability
 from tools.get_manager_squad import get_manager_squad
 from tools.get_player_history import get_player_history
+from tools.get_price_changes import DIRECTIONS as PRICE_DIRECTIONS
+from tools.get_price_changes import get_price_changes
+from tools.get_set_pieces import get_set_pieces
 from tools.get_xpts import get_xpts
 from tools.prompts import get_prompt as render_prompt
 from tools.prompts import list_prompts as _list_prompts
@@ -270,7 +277,7 @@ _register(
         name="get_manager_squad",
         description=(
             "A manager's FPL squad for a gameweek, with captain, bench, bank, squad value, "
-            "transfers and the chips they have used, looked up by their FPL team ID "
+            "transfers, the chips they have used and the chips they have left, by FPL team ID "
             "(live from FPL's public API, no login needed). The team ID is the "
             "number in the URL of the manager's FPL Points page. Use it as the starting "
             "point for transfer, captain and chip advice on their actual team."
@@ -440,6 +447,103 @@ _register(
         position=a.get("position"),
         team=a.get("team"),
         sort_by=a.get("sort_by") or "total_points",
+        limit=a.get("limit"),
+    ),
+)
+
+_register(
+    types.Tool(
+        name="get_league_standings",
+        description=(
+            "A classic FPL mini-league table by league ID: rank, places moved, gameweek and "
+            "total points, and points behind the leader (50 managers per page). If the league "
+            "ID isn't known, pass only team_id to list the mini-leagues that manager is in, "
+            "with their IDs. Live from FPL's public API, no login. Head-to-head leagues are "
+            "not supported."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "league_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "League ID: the number in the league's FPL URL.",
+                },
+                "team_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": (
+                        "FPL team ID. Alone: list that manager's mini-leagues. With league_id: "
+                        "mark their row."
+                    ),
+                },
+                "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Page of the table, 50 managers each (default 1).",
+                },
+            },
+        },
+        annotations=_ro("Mini-league table"),
+    ),
+    lambda a: get_league_standings(
+        league_id=a.get("league_id"), team_id=a.get("team_id"), page=a.get("page")
+    ),
+)
+
+_register(
+    types.Tool(
+        name="get_set_pieces",
+        description=(
+            "Who takes penalties, direct free kicks and corners, in FPL's listed order, with "
+            "injury flags. Live from the FPL API. Omit team for the top two of every team. Use "
+            "it for 'who is on penalties for Arsenal' or to weigh up captain and transfer picks."
+        ),
+        inputSchema={"type": "object", "properties": {"team": _TEAM_PARAM}},
+        annotations=_ro("Set-piece takers"),
+    ),
+    lambda a: get_set_pieces(team=a.get("team")),
+)
+
+_register(
+    types.Tool(
+        name="get_price_changes",
+        description=(
+            "FPL price rises and falls so far this gameweek, and the players closest to the "
+            "next change according to FPL's own Price Change Predictor. Live from the FPL API. "
+            "Use it for 'who is about to rise', or pass players to check specific ones, such as "
+            "a manager's squad. Predictions are a guide, not a guarantee."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "direction": {
+                    "type": "string",
+                    "enum": list(PRICE_DIRECTIONS),
+                    "description": "Show rises, falls or both (default). Ignored with players.",
+                },
+                "players": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Player names to check, e.g. ['Saka', 'Haaland'].",
+                },
+                "team": _TEAM_PARAM,
+                "position": {"type": "string", "enum": ["GKP", "DEF", "MID", "FWD"]},
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "description": "Rows per table (default 10).",
+                },
+            },
+        },
+        annotations=_ro("Price changes and predictions"),
+    ),
+    lambda a: get_price_changes(
+        direction=a.get("direction") or "both",
+        players=a.get("players"),
+        team=a.get("team"),
+        position=a.get("position"),
         limit=a.get("limit"),
     ),
 )

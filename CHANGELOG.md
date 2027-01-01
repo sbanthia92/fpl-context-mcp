@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.12.0] — 2027-01-01
+
+### Added
+
+- **Chips left** in `get_manager_squad`: which chips can still be played, when they expire and
+  which unlock later, worked out from the chip windows FPL publishes. Before this the tool listed
+  only chips used, so a Wildcard played in the first half looked spent for the whole season.
+- **`get_league_standings`**: a classic mini-league table by league ID (rank, movement, points,
+  gap to the leader). With only a team ID it lists that manager's mini-leagues and their IDs.
+- **`get_set_pieces`**: penalty, direct free-kick and corner takers in FPL's order, with injury
+  flags, for one team or all 20.
+- **`get_price_changes`**: price rises and falls this gameweek, and the players closest to the next
+  change according to FPL's own Price Change Predictor (new in 2026/27).
+
+### Changed
+
+- The prompts use the new data: `chip_timing` reads chips left instead of assuming,
+  `captain_pick` checks set-piece duty and `transfer_plan` checks price predictions.
+- `fpl://glossary` explains the two chip sets and price progress, and lists the new tools.
+
 ## [0.11.3] — 2026-11-12
 
 ### Fixed
