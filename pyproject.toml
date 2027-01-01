@@ -1,6 +1,6 @@
 [project]
 name = "fpl-context-mcp"
-version = "0.13.1"
+version = "0.13.2"
 description = "MCP server that gives any AI agent live Fantasy Premier League data (fixtures, players, match history, squads, chips, mini-leagues, set pieces, price changes, injuries) and plans transfers and chips, straight from the FPL API, with zero setup."
 readme = "README.md"
 license = "MIT"

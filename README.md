@@ -2,6 +2,8 @@
 
 <!-- mcp-name: io.github.sbanthia92/fpl-context-mcp -->
 
+[![fpl-context-mcp on Glama](https://glama.ai/mcp/servers/sbanthia92/fpl-context-mcp/badges/score.svg)](https://glama.ai/mcp/servers/sbanthia92/fpl-context-mcp)
+
 An [MCP](https://modelcontextprotocol.io) server that gives any MCP-capable AI agent live Fantasy Premier League (FPL) data: the current gameweek and deadline, fixtures with difficulty ratings, player stats and match history, any manager's squad and chips, mini-league tables, set-piece takers, price changes, expected points, and injury and suspension flags. It also plans transfers and chips and compares you with your mini-league rivals. **It works with zero setup and needs no database**: it reads the public FPL API directly. It runs locally in Claude Desktop, Claude Code, Cursor, VS Code Copilot, Devin Desktop (formerly Windsurf), Gemini CLI, Codex and the ChatGPT desktop app; ChatGPT on the web and other clients that only accept a URL can connect when you [host it over HTTP](#remote-access-over-http-chatgpt-web-and-other-url-only-clients).
 
 | Tool | What it does |
@@ -31,6 +33,7 @@ Plus three prompts (`captain_pick`, `transfer_plan`, `chip_timing`) that show up
 ## Contents
 
 - [Quickstart](#quickstart)
+- [Try it on Glama](#try-it-on-glama)
 - [Installation](#installation)
 - [Configuration](#configuration)
 - [Registering with Claude Desktop](#registering-with-claude-desktop)
@@ -56,6 +59,12 @@ uvx fpl-context-mcp
 Register it with your client ([Claude Desktop](#registering-with-claude-desktop) config: `{"mcpServers": {"fpl-context": {"command": "uvx", "args": ["fpl-context-mcp"]}}}`) and ask *"who should I captain this week?"* or *"show Arsenal's next five fixtures"*. That's it: no database, no account, no API key.
 
 For other clients see [Other AI clients](#other-ai-clients-local). For ChatGPT on the web and other URL-only clients, [host it over HTTP](#remote-access-over-http-chatgpt-web-and-other-url-only-clients).
+
+---
+
+## Try it on Glama
+
+The server has a [listing on Glama](https://glama.ai/mcp/servers/sbanthia92/fpl-context-mcp), where you can browse its tools, check its quality score and test it online with the [MCP Inspector](https://glama.ai/mcp/inspector) before installing it.
 
 ---
 
