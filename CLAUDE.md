@@ -164,6 +164,8 @@ When one ships, move it into the tool table above and the README, and drop it fr
   registry publish fails with a 422 after PyPI has already published (`tests/test_server_json.py`
   enforces it). A failed registry step can only be fixed by a new version, not a re-run.
 - **Tags publish**: pushing a `v*.*.*` tag publishes to PyPI and can't be undone. Only tag from main.
+  Publishing a release on GitHub's website creates the tag too; the workflow then attaches the built
+  files to that release instead of creating one.
 - **HTTP `/mcp` route**: it's a Starlette `Route` with an ASGI class instance, not a `Mount` —
   `Mount` 307-redirects `/mcp` to `/mcp/`, which some clients don't follow.
 - **Module-name collision**: the package installs top-level `server.py` and `config.py` modules into

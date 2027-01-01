@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.12.1] — 2027-01-01
+
+### Fixed
+
+- The publish workflow no longer fails when the GitHub release was created by hand first. It
+  attaches the built files to that release and keeps its notes. No change to the package itself.
+
 ## [0.12.0] — 2027-01-01
 
 ### Added
