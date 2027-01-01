@@ -1,7 +1,7 @@
 # Hosting fpl-context-mcp as a public endpoint
 
-This guide is for running **one shared server** that many people connect to by URL, such
-as the maintainer's hosted endpoint, with no install on their side. If you only want it
+This guide is for running **one shared server** that many people connect to by URL, with no
+install on their side. If you only want it
 for yourself, the [README](../README.md) is enough.
 
 A hosted server is the normal MCP server run with `--transport http`, in a container. It
@@ -37,19 +37,24 @@ caches responses in memory. Nothing about it is specific to one cloud.
 
 | Mode | When | Notes |
 |---|---|---|
-| Open (no `MCP_AUTH_TOKEN`) | ChatGPT and claude.ai connectors | These clients support only OAuth or no auth, not a static bearer token. The rate limit is what protects you. |
-| Bearer keys (`MCP_AUTH_TOKEN=a,b,c`) | Claude Code, Cursor, the Agents SDK, anything that can set a header | Per-user keys, each rate-limited separately, individually revocable by removing it from the list and redeploying. |
+| Open (no `MCP_AUTH_TOKEN`) | ChatGPT, or letting anyone connect | ChatGPT supports only OAuth or no auth, not a static bearer token. The rate limit is what protects you. |
+| Bearer keys (`MCP_AUTH_TOKEN=a,b,c`) | claude.ai connectors (as an API key or request header), Claude Code, Cursor, the Agents SDK, anything that can set a header | Per-user keys, each rate-limited separately, individually revocable by removing it from the list and redeploying. |
 
 You can run both by deploying two instances (one open and tightly limited, one keyed with
 higher limits).
+
+**Shared IPs.** claude.ai connects from Anthropic's servers, not from each user's device, and other
+cloud clients work the same way. On an open endpoint their users can therefore share one rate-limit
+bucket, so give it more headroom or hand out keys.
 
 ## Sizing
 
 There is no database to size. The server is lightweight; one small instance handles
 substantial traffic because all tools share one in-memory cache (the FPL `bootstrap-static`
 download is reused for 5 minutes). The rate limit is per process: with N replicas, multiply
-accordingly. A cold start makes one FPL request; if FPL is unreachable the server serves
-stale cached data where it has some.
+accordingly. The first call after a start fetches from FPL. If FPL is then unreachable, the server
+serves cached data up to 6 hours old, labelled as possibly out of date, and after that returns
+an error.
 
 ## Canary
 
@@ -68,9 +73,12 @@ also keeps a platform that sleeps idle instances awake.
 
 - **Uptime and cost.** Small, but yours.
 - **Abuse.** The rate limit bounds it; watch the logs for 429s.
+- **Other people's data.** Squads and mini-league tables show manager and team names. FPL already
+  shows these to anyone with the ID, and nothing is stored beyond the in-memory cache, but tool
+  arguments (such as team and league IDs) are written to the server's logs.
 - **FPL terms and traffic.** A hosted server sends all callers' requests to FPL from one IP.
   FPL's terms are informal and the API is unofficial. The shared cache keeps traffic low
   (a handful of requests a minute regardless of callers for the common tools), but
-  per-player and per-gameweek tools add requests as callers vary. Keep the project's
+  per-player, per-gameweek, per-manager and per-league requests grow with the number of callers. Keep the project's
   licensing guardrail in mind: only serve data from sources whose terms permit use through
   an AI tool.

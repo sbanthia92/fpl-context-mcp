@@ -3,12 +3,11 @@ MCP tool: get_live_availability
 
 Fetches every player's current FPL availability (status, chance of playing and the
 news note) straight from the FPL API's bootstrap-static endpoint, so injury and
-suspension flags are as fresh as FPL's own site rather than as fresh as the last
-a refresh job.
+suspension flags are as fresh as FPL's own site (within the cache time).
 
 One request returns every player, and the response is cached for a few minutes, so
-even heavy use costs FPL only a handful of calls per hour. If FPL is unreachable the
-last cached copy is served (and labelled as such).
+even heavy use costs FPL only a handful of calls per hour. If FPL is unreachable a
+cached copy up to 6 hours old is served (and labelled as such).
 """
 
 import logging

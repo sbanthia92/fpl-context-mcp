@@ -11,7 +11,8 @@ assistant live Fantasy Premier League data. It is a thin, read-only adapter over
 unauthenticated FPL API (`https://fantasy.premierleague.com/api/`):
 
 - **12 tools** (gameweek, fixtures, fixture run, player search, player history, gameweek stats,
-  xPts, manager squad, mini-league standings, set pieces, price changes, live availability), all annotated read-only.
+  xPts, manager squad, mini-league standings, set pieces, price changes, live availability),
+  all annotated read-only.
 - **3 prompts** (`captain_pick`, `transfer_plan`, `chip_timing`) and **1 resource**
   (`fpl://glossary`).
 - **2 transports**: stdio (default, launched by a local client) and streamable HTTP at `/mcp`
@@ -118,9 +119,9 @@ sequenceDiagram
         alt success
             F-->>K: JSON → cache
             K-->>T: (data, False)
-        else failure with older cached copy
+        else failure, cached copy under 6 h old
             K-->>T: (old data, stale=True)
-        else failure, no copy
+        else failure, no recent copy
             K-->>T: raises → tool returns "Error: could not reach the FPL API"
         end
     end
@@ -128,7 +129,8 @@ sequenceDiagram
 ```
 
 Typical bootstrap-backed tools make zero FPL calls on a warm cache. `get_manager_squad` makes up
-to four cached calls (bootstrap, `entry/{id}/`, `picks`, `history`).
+to four cached calls (bootstrap, `entry/{id}/`, `picks`, `history`), and `get_league_standings` makes
+one (a page of the table, or `entry/{id}/` to list a manager's leagues).
 
 ## 5. Key components
 
@@ -143,8 +145,8 @@ schema and validation cannot drift.
 ### 5.2 FPL client and cache (`tools/fpl_client.py`)
 - One sync `requests.get` run through `asyncio.to_thread`; fixed `User-Agent`, 15 s timeout.
 - **Cache:** module-level dict `path → (monotonic fetch time, data)`.
-- **TTLs:** bootstrap 300 s, fixtures 300 s, manager entry/picks/history and league tables 120 s, per-player
-  history 300 s, finished-gameweek live stats 3600 s, in-progress gameweek 120 s.
+- **TTLs:** bootstrap 300 s, fixtures 300 s, manager entry/picks/history and league tables
+  120 s, per-player history 300 s, finished-gameweek live stats 3600 s, in-progress gameweek 120 s.
 - **Request coalescing:** concurrent callers that miss the cache share one in-flight fetch per
   path (`_inflight`), so a cold start or expiry under load costs FPL one request. The fetch is
   shielded, so one caller being cancelled does not cancel it for the rest.
@@ -164,7 +166,7 @@ rank or compute → render a plain-text table plus any caveats. Failures are ret
 error. Notable computation:
 
 - **`get_xpts`** is a deliberately transparent baseline: per-90 xG/xA/clean-sheet/saves/bonus
-  rates × scoring weights per position × expected minutes (share of available minutes, capped at
+  rates × scoring weights per position, less half a point per expected goal conceded (GKP/DEF), × expected minutes (share of available minutes, capped at
   90) × availability (`chance_of_playing_next_round`, zeroed for `s`/`u`/`n`) × a ±10 % per FDR
   point adjustment around FDR 3, summed over the gameweek's fixtures (so doubles work and
   blanks give 0). Shown next to FPL's own `ep_next`.
@@ -172,6 +174,11 @@ error. Notable computation:
   `fixtures/`; with no team it ranks all 20.
 - **`get_manager_squad`** works out chips left from `chips` in bootstrap-static (each chip's valid
   gameweek window) minus the chips played inside that window, from the next deadline on.
+- **`get_league_standings`** shows one 50-manager page of a classic league. Because people rarely know
+  their league ID, a team ID alone lists that manager's leagues, hiding FPL's own global ones
+  (`league_type` `"s"`).
+- **`get_set_pieces`** sorts each squad by FPL's `*_order` fields: no inference, and the output says
+  the order can lag reality.
 - **`get_price_changes`** reports FPL's own predictor fields (`price_change_percent`,
   `price_change_projections`); it makes no prediction itself, and falls back to past moves if FPL
   stops publishing them.
@@ -210,7 +217,8 @@ settings; stdio needs none. CLI flags default from the same env vars.
 - **Monitoring:** `canary.yml` runs `scripts/canary.py` every 15 min against `MCP_CANARY_URL`
   (initialise, list tools, `get_current_gameweek`, `search_players`).
 - **Release:** pushing a `v*.*.*` tag runs `publish.yml`: build → PyPI (Trusted Publishing /
-  OIDC) → GitHub Release (notes sliced from `CHANGELOG.md`) and MCP Registry (GitHub OIDC,
+  OIDC) → GitHub Release (notes sliced from `CHANGELOG.md`, or the built files
+  attached to the release if it was published by hand) and MCP Registry (GitHub OIDC,
   `server.json` version rewritten from the tag). No long-lived secrets.
 
 ## 7. Design decisions and trade-offs
@@ -274,7 +282,7 @@ code (kept in sync via shared constants where possible).
 ### Decision 7: Low-level `Server` with a hand-rolled registry
 **Why.** Explicit control of descriptors, annotations, and the tool/prompt/resource handlers;
 one `_register` call per tool keeps the list and dispatch in one place.
-**Cost.** More boilerplate than the SDK's higher-level decorator API, and a ~680-line
+**Cost.** More boilerplate than the SDK's higher-level decorator API, and a ~780-line
 `server.py` that mixes tool descriptors with transport code. Splitting descriptors next to their
 tool modules would shrink it.
 
@@ -286,9 +294,10 @@ stands alone.
 
 ### Decision 9: Auth and abuse controls proportionate to a read-only public API
 - **Bearer keys** (comma-separated, constant-time compared across all tokens): per-user keys,
-  individually revocable by redeploy. **Trade-off:** static keys only; ChatGPT and claude.ai
-  connectors support OAuth or nothing, so a public endpoint for them must run **open**, with the
-  rate limit as its only protection.
+  individually revocable by redeploy. **Trade-off:** static keys only; claude.ai connectors
+  can send one as a request header, but ChatGPT supports OAuth or nothing, so an endpoint for it must
+  run **open**, with the rate limit as its only protection. Users of a cloud client can share an IP,
+  and so a rate-limit bucket.
 - **In-memory fixed-window limiter:** tiny and dependency-free. **Trade-offs:** per-process (N
   replicas ⇒ N× the limit), up to 2× burst at window boundaries, resets on restart.
 - **`MCP_CLIENT_IP_HEADER`** is opt-in because trusting a forwarded header without a proxy that
@@ -310,7 +319,8 @@ surface them as slash commands.
 
 ### Decision 12: Bounded fan-out
 **Why.** `element-summary/{id}/` and `event/{gw}/live/` are per-player / per-gameweek fetches.
-Tools never loop over all players; limits cap results (≤ 50 rows, availability ≤ 100).
+Tools never loop over all players, and a league table is one page per call, never every rival's
+squad; limits cap results (≤ 50 rows, availability ≤ 100).
 **Cost.** No "analyse every player's history" tool is possible without adding FPL load; such
 features would need to compose bootstrap data instead.
 
@@ -325,6 +335,14 @@ fix this at the price of a breaking import change.
 PyPI to serve the release because the registry validates it.
 **Cost.** A tag cannot be undone: a failed registry step (e.g. description > 100 chars, a 422)
 needs a new version, not a re-run, which is why `tests/test_server_json.py` enforces the limit.
+
+### Decision 15: Report FPL's estimates, never invent exact-looking ones
+**Why.** FPL publishes its own price predictor, chip windows and set-piece order, so the tools pass
+those on with a caveat instead of guessing. Where FPL publishes nothing exact, the tool leaves it
+out: a manager's free-transfer count is not in the public API (transfers already made for the next
+deadline are hidden), so `get_manager_squad` does not show one.
+**Cost.** These fields are undocumented and can disappear. Chips left then reads "unknown" and price
+changes fall back to past moves. Users must supply their own free-transfer count.
 
 ## 8. Quality attributes
 
@@ -356,6 +374,6 @@ Candidate improvements that follow from the trade-offs above (none committed):
 - Optional Redis cache and limiter for multi-instance hosting; a `/metrics` endpoint.
 - Moving tool descriptors beside their handlers to slim `server.py`.
 - Namespacing the top-level modules to remove the `server` / `config` collision.
-- OAuth support so connector clients can authenticate rather than run open.
+- OAuth support so ChatGPT can authenticate rather than need an open endpoint.
 - New read-only tools listed in CLAUDE.md (team strength, dream team, manager transfers, compare
   players).

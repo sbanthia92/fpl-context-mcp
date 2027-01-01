@@ -2,7 +2,7 @@
 
 <!-- mcp-name: io.github.sbanthia92/fpl-context-mcp -->
 
-An [MCP](https://modelcontextprotocol.io) server that gives any MCP-capable AI agent live Fantasy Premier League (FPL) data: the current gameweek and deadline, fixtures with difficulty ratings, player stats and match history, any manager's squad and chips, mini-league tables, set-piece takers, price changes, expected points, and injury and suspension flags. **It works with zero setup and needs no database**: it reads the public FPL API directly. It runs locally in Claude Desktop, Claude Code, Cursor, VS Code Copilot, Windsurf, Gemini CLI and Codex; ChatGPT and other clients that only accept a URL can connect when you [host it over HTTP](#remote-access-over-http-chatgpt-and-other-url-only-clients).
+An [MCP](https://modelcontextprotocol.io) server that gives any MCP-capable AI agent live Fantasy Premier League (FPL) data: the current gameweek and deadline, fixtures with difficulty ratings, player stats and match history, any manager's squad and chips, mini-league tables, set-piece takers, price changes, expected points, and injury and suspension flags. **It works with zero setup and needs no database**: it reads the public FPL API directly. It runs locally in Claude Desktop, Claude Code, Cursor, VS Code Copilot, Devin Desktop (formerly Windsurf), Gemini CLI and Codex; ChatGPT and other clients that only accept a URL can connect when you [host it over HTTP](#remote-access-over-http-chatgpt-and-other-url-only-clients).
 
 | Tool | What it does |
 |---|---|
@@ -143,10 +143,10 @@ Add the server to `~/Library/Application Support/Claude/claude_desktop_config.js
 }
 ```
 
-> **Tip:** If you use `uv`, replace `"python"` with `"uv"` and prepend `"run"` to `args`:
+> **Tip:** If you use `uv`, this installs the dependencies for you (`--project` is needed so `uv` finds them):
 > ```json
 > "command": "uv",
-> "args": ["run", "/absolute/path/to/fpl-context-mcp/server.py"]
+> "args": ["run", "--project", "/absolute/path/to/fpl-context-mcp", "/absolute/path/to/fpl-context-mcp/server.py"]
 > ```
 
 Restart Claude Desktop. You should see `fpl-context` appear in the tools panel.
@@ -163,7 +163,7 @@ Any client that can launch a local MCP server (stdio) works the same way: run th
 claude mcp add fpl-context -- uvx fpl-context-mcp
 ```
 
-**Cursor** (`~/.cursor/mcp.json`), **Windsurf** (`~/.codeium/windsurf/mcp_config.json`) and **Gemini CLI** (`~/.gemini/settings.json`) all use the same `mcpServers` shape as Claude Desktop:
+**Cursor** (`~/.cursor/mcp.json`), **Devin Desktop** (formerly Windsurf; `~/.config/devin/mcp_config.json`) and **Gemini CLI** (`~/.gemini/settings.json`) all use the same `mcpServers` shape as Claude Desktop:
 
 ```json
 {
@@ -176,19 +176,22 @@ claude mcp add fpl-context -- uvx fpl-context-mcp
 }
 ```
 
-**VS Code (Copilot agent mode)** — `.vscode/mcp.json` in your workspace:
+**VS Code (Copilot)**: `~/.copilot/mcp-config.json` for all your workspaces, or `.mcp.json` in a workspace root to share it with a team:
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "fpl-context": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["fpl-context-mcp"]
+      "args": ["fpl-context-mcp"],
+      "tools": ["*"]
     }
   }
 }
 ```
+
+If you set this up earlier in `.vscode/mcp.json` (with a `servers` key), move it: VS Code is [removing the agent that reads that file](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) in February 2027.
 
 **OpenAI Codex CLI** — `~/.codex/config.toml`:
 
@@ -206,7 +209,7 @@ args = ["fpl-context-mcp"]
 
 ## Remote access over HTTP (ChatGPT and other URL-only clients)
 
-Some clients can't launch a local process — they only accept a server URL. That includes **ChatGPT** (Settings → Apps & Connectors → Advanced → Developer mode → create a connector) and **custom connectors on claude.ai**. For these, run the server with the streamable HTTP transport on a machine with a public HTTPS address:
+Some clients can't launch a local process — they only accept a server URL. That includes **ChatGPT** (on the web: [Plugins](https://chatgpt.com/plugins) → **+** → **Add custom MCP server**) and **custom connectors on claude.ai** ([Connectors](https://claude.ai/customize/connectors) → **Add** → **Add custom connector**). For these, run the server with the streamable HTTP transport on a machine with a public HTTPS address:
 
 ```bash
 MCP_AUTH_TOKEN=some-long-random-string \
@@ -235,7 +238,7 @@ and the OpenAI Agents SDK / Responses API MCP tool (`headers={"Authorization": "
 | `MCP_RATE_LIMIT_PER_MIN` | `0` (off) | Max requests per minute to `/mcp` for each caller (their bearer token, else their IP). Over the limit gets `429` with a `Retry-After` header. One tool call is typically 2-3 requests, so leave headroom (120 is a reasonable start). `/health` is never limited. The counter is in memory, so with several replicas each enforces its own limit. |
 | `MCP_CLIENT_IP_HEADER` | (empty) | Behind a proxy, every request appears to come from the proxy. Set this to the header your proxy fills with the real client IP (`Fly-Client-IP`, `CF-Connecting-IP`, `X-Forwarded-For`). Only do this when the proxy overwrites the header; otherwise callers can fake their IP to dodge the limit. |
 
-> **ChatGPT and claude.ai connectors only support OAuth or no authentication — not a static bearer token.** To use them you currently have to leave `MCP_AUTH_TOKEN` unset (the endpoint is then open to anyone who finds the URL) or put an OAuth-capable proxy in front. If you run it open, anyone who finds the URL can use it and spend your server's FPL API traffic, so set the rate limit below. The server logs a warning at startup when it's bound to a non-local address without a token or a rate limit.
+> **ChatGPT can't send a static bearer token.** Its custom MCP servers support [OAuth or no authentication](https://developers.openai.com/api/docs/guides/developer-mode), and this server has no OAuth, so for ChatGPT leave `MCP_AUTH_TOKEN` unset or put an OAuth-capable proxy in front. **claude.ai can**: when adding the connector, enter the key as an [API key or request header](https://claude.com/docs/connectors/custom/remote-mcp) (`Authorization: Bearer <token>`). If you run the server open, anyone who finds the URL can use it and spend your server's FPL API traffic, so set the rate limit above. The server logs a warning at startup when it's bound to a non-local address without a token or a rate limit.
 
 **Running a public endpoint?** See the [hosting guide](docs/hosting.md): container, proxy setup, auth modes, and a canary that checks the endpoint every 15 minutes.
 
@@ -278,7 +281,7 @@ Confirms the FPL API is reachable from your machine and exits `0` on success, `1
 
 ### Live tools overview
 
-These tools call the public FPL API directly and need no database or configuration. They share one cache: FPL's `bootstrap-static` data (every player and team) is downloaded once and reused for 5 minutes across tools; a manager's picks and a player's match history are cached for 2 and 5 minutes, and a finished gameweek's stats for an hour. If FPL can't be reached, the last cached copy is served and labelled as possibly out of date. All are read-only and advertise `readOnlyHint`, so clients can skip approval prompts. Team arguments accept a full name, a short name or a unique fragment (`Arsenal`, `MCI`, `Man City`).
+These tools call the public FPL API directly and need no database or configuration. They share one cache: FPL's `bootstrap-static` data (every player and team) is downloaded once and reused for 5 minutes across tools; a manager's picks and mini-league tables are cached for 2 minutes, a player's match history for 5, and a finished gameweek's stats for an hour. If FPL can't be reached, a cached copy up to 6 hours old is served and labelled as possibly out of date; after that the tool returns an error. All are read-only and advertise `readOnlyHint`, so clients can skip approval prompts. Team arguments accept a full name, a short name or a unique fragment (`Arsenal`, `MCI`, `Man City`).
 
 ### `get_current_gameweek`
 
@@ -330,7 +333,7 @@ Each row has price, total points, form, ownership, FPL's expected points for the
 
 Ranks players by estimated expected points (`xPts`) next to the opponent and its FDR, expected minutes, and FPL's own `ep_next`. Double gameweeks count both fixtures; blank ones score zero; flagged players are discounted by FPL's chance of playing.
 
-**How `xPts` is computed.** A simple, transparent baseline, not a forecast model: appearance points, plus the player's season xG, xA, clean-sheet, saves and bonus rates per 90 times FPL's scoring values, scaled by expected minutes (the share of available minutes played so far), multiplied by ±10% per FDR point from a neutral 3, and discounted by availability. It extrapolates the season so far, so it is noisy in the first few gameweeks and cannot see rotation, tactics or set-piece changes. Use it to build a shortlist, then cross-check with `get_live_availability`. *"Top five midfielders under £8m by expected points?"*
+**How `xPts` is computed.** A simple, transparent baseline, not a forecast model: appearance points, plus the player's season xG, xA, clean-sheet, saves and bonus rates per 90 times FPL's scoring values, minus half a point per expected goal conceded for goalkeepers and defenders, scaled by expected minutes (the share of available minutes played so far), multiplied by ±10% per FDR point from a neutral 3, and discounted by availability. It extrapolates the season so far, so it is noisy in the first few gameweeks and cannot see rotation, tactics or set-piece changes. Use it to build a shortlist, then cross-check with `get_live_availability` and `get_set_pieces`. *"Top five midfielders under £8m by expected points?"*
 
 ### `get_player_history`
 
@@ -373,7 +376,7 @@ Returns the 15-man squad with captain and vice-captain, bench, bank, squad value
 | `team_id` | integer | Alone: lists that manager's mini-leagues and their IDs. With `league_id`: marks their row. |
 | `page` | integer | Optional. 50 managers per page (default 1). |
 
-Give at least one of `league_id` and `team_id`. The table has rank, places moved, team, manager, gameweek points, total and points behind the leader. Classic leagues only, not head-to-head. *"How is my mini-league looking?"*
+Give at least one of `league_id` and `team_id`. The table has rank, places moved, team, manager, gameweek points, total and points behind the leader. Classic leagues only, not head-to-head. *"My team ID is 123456. How are my mini-leagues looking?"*
 
 ### `get_set_pieces`
 
@@ -417,7 +420,7 @@ With no arguments it returns every player who currently has a flag (any status o
 **How it behaves**
 
 - One request to FPL's `bootstrap-static` endpoint returns every player, and the response is cached in memory for 5 minutes, so heavy use costs FPL only a few calls an hour per server process.
-- If FPL can't be reached, the last cached copy is served and labelled as possibly out of date. With no cached copy it returns an error.
+- If FPL can't be reached, a cached copy up to 6 hours old is served and labelled as possibly out of date. With no copy that recent it returns an error.
 
 ---
 
@@ -429,15 +432,15 @@ Ready-made workflows. They contain instructions only, no data, so they never go 
 
 | Prompt | Arguments | What it does |
 |---|---|---|
-| `captain_pick` | `team_id`, `gameweek` | Ranks candidates with `get_xpts`, checks fixtures, opponent history and availability, and recommends a captain, vice-captain and a differential |
-| `transfer_plan` | `team_id`, `free_transfers`, `gameweeks` | Finds your weakest assets, compares fixture runs and expected points for replacements within budget, and recommends one or two transfers (and whether a hit is worth it) |
-| `chip_timing` | `team_id`, `chip` (`wildcard`, `freehit`, `bboost`, `3xc`) | Looks for double and blank gameweeks and suggests when to play each chip you have left |
+| `captain_pick` | `team_id`, `gameweek` | Ranks candidates with `get_xpts`, checks fixtures, opponent history, set-piece duty and availability, and recommends a captain, vice-captain and a differential |
+| `transfer_plan` | `team_id`, `free_transfers`, `gameweeks` | Finds your weakest assets, compares fixture runs and expected points for replacements within budget, checks predicted price changes, and recommends one or two transfers (and whether a hit is worth it) |
+| `chip_timing` | `team_id`, `chip` (`wildcard`, `freehit`, `bboost`, `3xc`) | Reads which chips you have left and when they expire, looks for double and blank gameweeks, and suggests when to play each one |
 
 ### Resources
 
 | URI | Contents |
 |---|---|
-| `fpl://glossary` | FPL status codes, FDR, positions, the data limits, and which tool answers what |
+| `fpl://glossary` | FPL status codes, FDR, positions, chip sets, price progress, the data limits, and which tool answers what |
 
 ---
 
@@ -465,7 +468,7 @@ The package ships no data. It fetches it at run time, from your machine, from:
 
 | Source | Used for | Notes |
 |---|---|---|
-| Fantasy Premier League API (`fantasy.premierleague.com/api`) | Players, teams, fixtures, match stats, manager squads, injury/availability news | Unofficial and undocumented; it can change or rate-limit without notice. Responses are cached in memory for a few minutes to keep traffic low. |
+| Fantasy Premier League API (`fantasy.premierleague.com/api`) | Players, teams, fixtures, match stats, manager squads, mini-league tables, set-piece takers, prices and price predictions, injury/availability news | Unofficial and undocumented; it can change or rate-limit without notice. Responses are cached in memory for a few minutes to keep traffic low. |
 
 **You are responsible for complying with the source's terms of use** for the data you retrieve and, if you [host the server](#remote-access-over-http-chatgpt-and-other-url-only-clients) for other people, serve. This is especially relevant for commercial use and for public deployments. The MIT license below covers this project's code only, not any third-party content it retrieves.
 
