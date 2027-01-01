@@ -14,7 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   descriptions: what the prompts do with the 0.12.0 tools, the 6-hour limit on cached data when FPL
   is down, what a public host logs, and why there is no free-transfer count. No behaviour change.
 - Setup steps that other apps have changed: VS Code now reads `~/.copilot/mcp-config.json`, Windsurf
-  is now Devin Desktop with a new config path, ChatGPT adds servers under Plugins, and claude.ai
+  is now Devin Desktop with a new config path, ChatGPT adds servers under Plugins, the ChatGPT
+  desktop app can run this server locally, and claude.ai
   connectors can send a bearer key (the docs said they couldn't).
 - The README's `uv run` setup from source failed without `--project`; it now includes it.
 - The `xPts` description now mentions the goals-conceded deduction the formula already applied.

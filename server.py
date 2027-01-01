@@ -747,7 +747,7 @@ def _parse_args(argv: list[str]):
         choices=["stdio", "http"],
         default=os.getenv("MCP_TRANSPORT", "stdio"),
         help="stdio (default; launched by a local MCP client) or http (streamable "
-        "HTTP at /mcp, for remote clients such as ChatGPT connectors)",
+        "HTTP at /mcp, for remote clients such as ChatGPT on the web)",
     )
     parser.add_argument(
         "--host",

@@ -37,7 +37,7 @@ caches responses in memory. Nothing about it is specific to one cloud.
 
 | Mode | When | Notes |
 |---|---|---|
-| Open (no `MCP_AUTH_TOKEN`) | ChatGPT, or letting anyone connect | ChatGPT supports only OAuth or no auth, not a static bearer token. The rate limit is what protects you. |
+| Open (no `MCP_AUTH_TOKEN`) | ChatGPT on the web, or letting anyone connect | ChatGPT on the web supports only OAuth or no auth, not a static bearer token. The rate limit is what protects you. |
 | Bearer keys (`MCP_AUTH_TOKEN=a,b,c`) | claude.ai connectors (as an API key or request header), Claude Code, Cursor, the Agents SDK, anything that can set a header | Per-user keys, each rate-limited separately, individually revocable by removing it from the list and redeploying. |
 
 You can run both by deploying two instances (one open and tightly limited, one keyed with

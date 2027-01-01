@@ -16,7 +16,7 @@ unauthenticated FPL API (`https://fantasy.premierleague.com/api/`):
 - **3 prompts** (`captain_pick`, `transfer_plan`, `chip_timing`) and **1 resource**
   (`fpl://glossary`).
 - **2 transports**: stdio (default, launched by a local client) and streamable HTTP at `/mcp`
-  (for URL-only clients such as ChatGPT connectors).
+  (for URL-only clients such as ChatGPT on the web).
 - **No database, no required configuration.** `uvx fpl-context-mcp` works out of the box.
 
 ### Goals
@@ -37,8 +37,8 @@ unauthenticated FPL API (`https://fantasy.premierleague.com/api/`):
 ```mermaid
 flowchart LR
     subgraph Hosts["MCP hosts"]
-        A["Local clients<br/>Claude Desktop/Code, Cursor,<br/>VS Code, Gemini CLI, Codex"]
-        B["URL-only clients<br/>ChatGPT / claude.ai connectors,<br/>Agents SDK"]
+        A["Local clients<br/>Claude Desktop/Code, Cursor,<br/>VS Code, Gemini CLI, Codex,<br/>ChatGPT desktop"]
+        B["URL-only clients<br/>ChatGPT web / claude.ai connectors,<br/>Agents SDK"]
     end
     A -- "stdio (JSON-RPC)" --> S
     B -- "HTTPS → streamable HTTP /mcp" --> P["TLS-terminating proxy<br/>(hosted only)"] --> S
@@ -295,7 +295,7 @@ stands alone.
 ### Decision 9: Auth and abuse controls proportionate to a read-only public API
 - **Bearer keys** (comma-separated, constant-time compared across all tokens): per-user keys,
   individually revocable by redeploy. **Trade-off:** static keys only; claude.ai connectors
-  can send one as a request header, but ChatGPT supports OAuth or nothing, so an endpoint for it must
+  can send one as a request header, but ChatGPT on the web supports OAuth or nothing, so an endpoint for it must
   run **open**, with the rate limit as its only protection. Users of a cloud client can share an IP,
   and so a rate-limit bucket.
 - **In-memory fixed-window limiter:** tiny and dependency-free. **Trade-offs:** per-process (N
@@ -374,6 +374,6 @@ Candidate improvements that follow from the trade-offs above (none committed):
 - Optional Redis cache and limiter for multi-instance hosting; a `/metrics` endpoint.
 - Moving tool descriptors beside their handlers to slim `server.py`.
 - Namespacing the top-level modules to remove the `server` / `config` collision.
-- OAuth support so ChatGPT can authenticate rather than need an open endpoint.
+- OAuth support so ChatGPT on the web can authenticate rather than need an open endpoint.
 - New read-only tools listed in CLAUDE.md (team strength, dream team, manager transfers, compare
   players).
