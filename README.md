@@ -2,7 +2,7 @@
 
 <!-- mcp-name: io.github.sbanthia92/fpl-context-mcp -->
 
-An [MCP](https://modelcontextprotocol.io) server that gives any MCP-capable AI agent live Fantasy Premier League (FPL) data: the current gameweek and deadline, fixtures with difficulty ratings, player stats and match history, any manager's squad and chips, mini-league tables, set-piece takers, price changes, expected points, and injury and suspension flags. **It works with zero setup and needs no database**: it reads the public FPL API directly. It runs locally in Claude Desktop, Claude Code, Cursor, VS Code Copilot, Devin Desktop (formerly Windsurf), Gemini CLI, Codex and the ChatGPT desktop app; ChatGPT on the web and other clients that only accept a URL can connect when you [host it over HTTP](#remote-access-over-http-chatgpt-web-and-other-url-only-clients).
+An [MCP](https://modelcontextprotocol.io) server that gives any MCP-capable AI agent live Fantasy Premier League (FPL) data: the current gameweek and deadline, fixtures with difficulty ratings, player stats and match history, any manager's squad and chips, mini-league tables, set-piece takers, price changes, expected points, and injury and suspension flags. It also plans transfers and chips and compares you with your mini-league rivals. **It works with zero setup and needs no database**: it reads the public FPL API directly. It runs locally in Claude Desktop, Claude Code, Cursor, VS Code Copilot, Devin Desktop (formerly Windsurf), Gemini CLI, Codex and the ChatGPT desktop app; ChatGPT on the web and other clients that only accept a URL can connect when you [host it over HTTP](#remote-access-over-http-chatgpt-web-and-other-url-only-clients).
 
 | Tool | What it does |
 |---|---|
@@ -18,6 +18,9 @@ An [MCP](https://modelcontextprotocol.io) server that gives any MCP-capable AI a
 | `get_set_pieces` | Who takes penalties, free kicks and corners for each team |
 | `get_price_changes` | Price rises and falls this gameweek, and who is closest to the next one on FPL's own predictor |
 | `get_live_availability` | Every player's current injury, suspension and availability flags |
+| `plan_transfers` | A transfer plan for the next 2 to 8 gameweeks: who to sell and buy, when to save a transfer, and whether a -4 is worth it |
+| `plan_chips` | The best gameweeks for each Triple Captain, Bench Boost and Free Hit you have left |
+| `analyse_rivals` | Your squad against your nearest mini-league rivals: points gap, captains, chips and the players only one of you has |
 
 Plus three prompts (`captain_pick`, `transfer_plan`, `chip_timing`) that show up as slash commands in clients that support them, and a reference resource (`fpl://glossary`). See [Prompts and resources](#prompts-and-resources).
 
@@ -435,6 +438,36 @@ With no arguments it returns every player who currently has a flag (any status o
 - One request to FPL's `bootstrap-static` endpoint returns every player, and the response is cached in memory for 5 minutes, so heavy use costs FPL only a few calls an hour per server process.
 - If FPL can't be reached, a cached copy up to 6 hours old is served and labelled as possibly out of date. With no copy that recent it returns an error.
 
+### `plan_transfers`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `team_id` | integer | Required. Your FPL team ID. |
+| `free_transfers` | integer | Required, 0 to 5. FPL doesn't publish this, so you have to say. |
+| `gameweeks` | integer | Gameweeks to plan, 2 to 8 (default 5). |
+
+Plans which like-for-like swaps to make before each deadline, when to save the transfer, and whether a -4 pays. Each player's gameweek is (points per game + form) ÷ 2 × fixture ease × availability; the tool then tries every timing of the five best swaps that fit your budget and the three-per-club rule. A hit is planned only if it gains at least 6 points. *"My team ID is 123456 and I have 2 free transfers. Plan my next 5 gameweeks."*
+
+It is a rough guide, not a forecast. Selling prices are worked out from your public transfer history and can be £0.1m out. Transfers you've already made for the next deadline are hidden by FPL, so they aren't included. After a Free Hit it plans from the squad you go back to.
+
+### `plan_chips`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `team_id` | integer | Required. Your FPL team ID. |
+
+Ranks gameweeks for each Triple Captain, Bench Boost and Free Hit you have left, in both halves of the season, and warns when a chip is about to expire. It scores your current squad, so the ranking changes as you make transfers. Postponed matches with no new date can't be counted yet. Wildcard timing isn't covered. *"When should I play my Bench Boost? My team ID is 123456."*
+
+### `analyse_rivals`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `team_id` | integer | Required. Your FPL team ID. |
+| `league_id` | integer | Required. Use `get_league_standings` with your team ID to find it. |
+| `rivals` | integer | How many rivals to compare, 1 to 8 (default 5). |
+
+Compares you with the managers ranked closest to you: points gap, captain, chip, the players only one of you has, and the players most of them start that you don't own. It uses the latest gameweek's squads, because FPL hides newer transfers until the deadline. Classic leagues only. *"Who do my rivals have that I don't?"*
+
 ---
 
 ## Prompts and resources
@@ -446,8 +479,8 @@ Ready-made workflows. They contain instructions only, no data, so they never go 
 | Prompt | Arguments | What it does |
 |---|---|---|
 | `captain_pick` | `team_id`, `gameweek` | Ranks candidates with `get_xpts`, checks fixtures, opponent history, set-piece duty and availability, and recommends a captain, vice-captain and a differential |
-| `transfer_plan` | `team_id`, `free_transfers`, `gameweeks` | Finds your weakest assets, compares fixture runs and expected points for replacements within budget, checks predicted price changes, and recommends one or two transfers (and whether a hit is worth it) |
-| `chip_timing` | `team_id`, `chip` (`wildcard`, `freehit`, `bboost`, `3xc`) | Reads which chips you have left and when they expire, looks for double and blank gameweeks, and suggests when to play each one |
+| `transfer_plan` | `team_id`, `free_transfers`, `gameweeks` | Drafts a plan with `plan_transfers`, finds your weakest assets, compares fixture runs and expected points for replacements within budget, checks predicted price changes, and recommends one or two transfers (and whether a hit is worth it) |
+| `chip_timing` | `team_id`, `chip` (`wildcard`, `freehit`, `bboost`, `3xc`) | Reads which chips you have left and when they expire, ranks gameweeks with `plan_chips`, looks for double and blank gameweeks, and suggests when to play each one |
 
 ### Resources
 

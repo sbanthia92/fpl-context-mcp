@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.0] — 2027-01-01
+
+### Added
+
+- `plan_transfers`: a plan for the next 2 to 8 gameweeks, with who to sell and buy, when to save a
+  transfer and whether a -4 pays. You give your free transfers, because FPL does not publish them.
+- `plan_chips`: the best gameweeks for each Triple Captain, Bench Boost and Free Hit still left, with a
+  warning when one is about to expire.
+- `analyse_rivals`: your squad against your nearest mini-league rivals.
+- The `transfer_plan` and `chip_timing` prompts now start from the new planners.
+
 ## [0.12.2] — 2027-01-01
 
 ### Changed

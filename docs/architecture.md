@@ -10,8 +10,8 @@ A stateless [Model Context Protocol](https://modelcontextprotocol.io) server tha
 assistant live Fantasy Premier League data. It is a thin, read-only adapter over the public,
 unauthenticated FPL API (`https://fantasy.premierleague.com/api/`):
 
-- **12 tools** (gameweek, fixtures, fixture run, player search, player history, gameweek stats,
-  xPts, manager squad, mini-league standings, set pieces, price changes, live availability),
+- **15 tools** (gameweek, fixtures, fixture run, player search, player history, gameweek stats,
+  xPts, manager squad, mini-league standings, set pieces, price changes, live availability, transfer planner, chip planner, rival analysis),
   all annotated read-only.
 - **3 prompts** (`captain_pick`, `transfer_plan`, `chip_timing`) and **1 resource**
   (`fpl://glossary`).
@@ -60,7 +60,7 @@ flowchart TB
     subgraph Protocol["MCP protocol layer (server.py)"]
         R["_TOOLS registry: name → (Tool descriptor, handler)<br/>list_tools / call_tool / prompts / resources"]
     end
-    subgraph Tools["Tool layer (tools/get_*.py, search_players.py)"]
+    subgraph Tools["Tool layer (tools/*.py, one per tool)"]
         H["validate inputs → fetch via client → compute → format text"]
     end
     subgraph Content["Static content"]
@@ -83,14 +83,15 @@ flowchart TB
 |---|---|---|
 | Entry / transport | `server.py` (`main`, `_serve`, `build_http_app`, `_serve_http`) | CLI flags, stdio loop, HTTP app, auth, rate limiting |
 | Protocol | `server.py` (`_TOOLS`, `list_tools`, `call_tool`, prompt/resource handlers) | Tool descriptors and JSON Schemas, dispatch, annotations |
-| Tools | `tools/get_*.py`, `tools/search_players.py` | One module per tool; input validation, domain logic, text formatting |
+| Tools | `tools/get_*.py`, `plan_*.py`, `search_players.py`, `analyse_rivals.py` (shared logic in `manager.py`) | One module per tool; input validation, domain logic, text formatting |
 | Content | `tools/prompts.py`, `tools/resources.py` | Instruction-only prompts and the glossary resource |
 | Data access | `tools/fpl_client.py` | The only HTTP client; cache; name resolution; shared formatting |
 | Support | `tools/ratelimit.py`, `config.py` | Fixed-window limiter; lazy env-var config |
 | Ops | `Dockerfile`, `scripts/canary.py`, `.github/workflows/*`, `server.json` | Packaging, monitoring, release |
 
 **Dependency rule:** tools depend on `fpl_client`, never on each other's internals, with one
-exception: `get_xpts` reuses `search_players.player_row` for row formatting. `server.py` depends
+exception: `get_xpts` reuses `search_players.player_row` for row formatting. Squad loading, selling
+prices, chip windows and fixture ease are shared through `tools/manager.py`. `server.py` depends
 on everything; nothing depends on `server.py`.
 
 ## 4. Request lifecycle
@@ -130,7 +131,10 @@ sequenceDiagram
 
 Typical bootstrap-backed tools make zero FPL calls on a warm cache. `get_manager_squad` makes up
 to four cached calls (bootstrap, `entry/{id}/`, `picks`, `history`), and `get_league_standings` makes
-one (a page of the table, or `entry/{id}/` to list a manager's leagues).
+one (a page of the table, or `entry/{id}/` to list a manager's leagues). The planners make up to seven
+(bootstrap, fixtures, entry, history, transfers and one or two gameweeks of picks), and
+`analyse_rivals` up to thirteen (bootstrap, entry, one or two table pages, and picks for the manager
+and at most eight rivals).
 
 ## 5. Key components
 
@@ -182,6 +186,15 @@ error. Notable computation:
 - **`get_price_changes`** reports FPL's own predictor fields (`price_change_percent`,
   `price_change_projections`); it makes no prediction itself, and falls back to past moves if FPL
   stops publishing them.
+- **`plan_transfers`** projects each player per gameweek as (points per game + form) / 2 × fixture ease
+  × availability, lists every affordable like-for-like swap, keeps the best five that fit together
+  (budget, three per club), then tries every subset of them before each deadline, tracking banked free
+  transfers. A hit must beat its 4 points by 2. Selling prices are rebuilt from the public transfer
+  history.
+- **`plan_chips`** scores the current squad in every gameweek of each unspent chip's window: bench total
+  for Bench Boost, best player for Triple Captain, blank starters for Free Hit.
+- **`analyse_rivals`** finds the manager's table page from their rank, takes the nearest rivals and
+  compares gameweek squads. A rival that fails to load is listed, not fatal.
 - **`get_gameweek_stats`** reads `event/{gw}/live/` and labels in-progress gameweeks.
 
 ### 5.4 Prompts and resources
@@ -282,7 +295,7 @@ code (kept in sync via shared constants where possible).
 ### Decision 7: Low-level `Server` with a hand-rolled registry
 **Why.** Explicit control of descriptors, annotations, and the tool/prompt/resource handlers;
 one `_register` call per tool keeps the list and dispatch in one place.
-**Cost.** More boilerplate than the SDK's higher-level decorator API, and a ~780-line
+**Cost.** More boilerplate than the SDK's higher-level decorator API, and a ~870-line
 `server.py` that mixes tool descriptors with transport code. Splitting descriptors next to their
 tool modules would shrink it.
 
@@ -319,8 +332,8 @@ surface them as slash commands.
 
 ### Decision 12: Bounded fan-out
 **Why.** `element-summary/{id}/` and `event/{gw}/live/` are per-player / per-gameweek fetches.
-Tools never loop over all players, and a league table is one page per call, never every rival's
-squad; limits cap results (≤ 50 rows, availability ≤ 100).
+Tools never loop over all players, a league table is one page per call, and `analyse_rivals` reads at
+most eight rivals' squads, never the whole league; limits cap results (≤ 50 rows, availability ≤ 100).
 **Cost.** No "analyse every player's history" tool is possible without adding FPL load; such
 features would need to compose bootstrap data instead.
 
@@ -342,7 +355,14 @@ those on with a caveat instead of guessing. Where FPL publishes nothing exact, t
 out: a manager's free-transfer count is not in the public API (transfers already made for the next
 deadline are hidden), so `get_manager_squad` does not show one.
 **Cost.** These fields are undocumented and can disappear. Chips left then reads "unknown" and price
-changes fall back to past moves. Users must supply their own free-transfer count.
+changes fall back to past moves. Users must supply their own free-transfer count, and `plan_transfers` refuses to run without it.
+
+### Decision 16: Planners do the maths in code
+**Why.** Left to the raw data, a model works out a different plan each time and can break the budget or
+the three-per-club rule. Code gives the same answer for the same data and keeps the squad legal.
+**Cost.** The projection is a simple heuristic, not fitted or backtested. It puts no value on waiting for
+news, tends to use transfers early, and ignores Wildcard timing. The output says so, and the prompts
+tell the model to test the plan with the other tools.
 
 ## 8. Quality attributes
 
@@ -357,7 +377,7 @@ changes fall back to past moves. Users must supply their own free-transfer count
 
 ## 9. Extending the system
 
-1. Add `tools/get_<thing>.py` with an async handler returning a string; use `fpl_client.get` (or
+1. Add `tools/<verb>_<thing>.py` with an async handler returning a string; use `fpl_client.get` (or
    `bootstrap()` / `fixtures()`), `resolve_team` / `find_player`, `to_int` and `format_table`.
    Do not add another HTTP client.
 2. Register it in `server.py` with `_register(types.Tool(...), handler)` and `_ro(...)`

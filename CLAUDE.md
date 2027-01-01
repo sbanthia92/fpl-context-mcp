@@ -37,6 +37,10 @@ fpl-context-mcp/
     get_set_pieces.py              # penalty / free-kick / corner takers
     get_price_changes.py           # price moves + FPL's own price predictor
     get_live_availability.py       # live injury/suspension flags
+    manager.py                     # shared by the planners: squad load, selling prices, chip windows, fixture ease
+    plan_transfers.py              # multi-gameweek transfer plan
+    plan_chips.py                  # best gameweeks for the chips left
+    analyse_rivals.py              # squad vs nearest mini-league rivals
     prompts.py                     # MCP prompts: captain_pick, transfer_plan, chip_timing
     resources.py                   # MCP resource: fpl://glossary
     ratelimit.py                   # per-caller rate limiter for the HTTP transport
@@ -109,6 +113,12 @@ through `fpl_client.resolve_team` / `fpl_client.find_player` (which list candida
 | `get_set_pieces` | bootstrap `elements` `*_order` fields | FPL's listed order; can lag reality |
 | `get_price_changes` | bootstrap `elements` | `cost_change_event` + FPL's Price Change Predictor (`price_change_percent`, `price_change_projections`; offset 0 = next 00:00 UK update, over 100 = change expected). Always describe it as a guide, not a guarantee |
 | `get_live_availability` | bootstrap `elements` | status/chance/news; optional `players` and `statuses` filters; capped at 100 rows |
+| `plan_transfers` | `manager.load_squad`, bootstrap, `fixtures/` | Ported from the Gaffer. Exhaustive timing search over the 5 best swaps (`_MOVE_POOL`, keep small). `free_transfers` must come from the user: never estimate it. Keep the "rough guide" caveat |
+| `plan_chips` | `manager.load_squad`, bootstrap `chips`, `fixtures/` | Ranks GWs per chip window; no Wildcard. Ranking, not a forecast |
+| `analyse_rivals` | `entry/{id}/`, `leagues-classic/...`, `/event/{gw}/picks/` per rival | At most `MAX_RIVALS` (8) squads per call; failed ones are listed, not an error |
+
+**Selling prices** (`manager.py`): rebuilt from `entry/{id}/transfers/` (skip Free Hit gameweeks, whose squads are temporary) plus each player's start price, then FPL's half-of-the-rise rule. Checked on 2027-01-01 against 112 real sales: 106 exact, the rest £0.1m out.
+**Starters**: FPL swaps automatic substitutes into slots 1-11, so `manager.starters` undoes them.
 
 ### Prompts and resources
 - `tools/prompts.py`: `captain_pick`, `transfer_plan`, `chip_timing`. Instruction text only
@@ -139,7 +149,7 @@ Ideas only, not committed to. All fit the guardrails: public FPL API, no databas
 - **Registry polish**: keep Glama, mcprush and MCP Registry listings in sync after each release (descriptions and tool lists go stale).
 
 Deliberately left out: a manager's free-transfer count. FPL hides transfers already made for the next
-deadline, so it can't be exact.
+deadline, so it can't be exact. `plan_transfers` asks the user for it instead.
 
 When one ships, move it into the tool table above and the README, and drop it from this list.
 

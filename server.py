@@ -16,6 +16,9 @@ public FPL API directly, so ``uvx fpl-context-mcp`` works with zero setup and no
   get_set_pieces           — penalty, free-kick and corner takers
   get_price_changes        — price moves and FPL's predicted rises and falls
   get_live_availability    — current injury/suspension flags
+  plan_transfers           — a transfer plan for the next 2-8 gameweeks, hits included
+  plan_chips               — the best gameweeks for the chips a manager has left
+  analyse_rivals           — a manager's squad against their nearest mini-league rivals
 
 Also exposes MCP prompts (captain_pick, transfer_plan, chip_timing: slash commands in
 many clients) and a resource (fpl://glossary).
@@ -48,6 +51,8 @@ from mcp.server.stdio import stdio_server
 
 from config import cfg
 from tools import fpl_client
+from tools import plan_transfers as _pt
+from tools.analyse_rivals import DEFAULT_RIVALS, MAX_RIVALS, analyse_rivals
 from tools.get_current_gameweek import get_current_gameweek
 from tools.get_fixture_run import get_fixture_run
 from tools.get_fixtures import get_fixtures
@@ -61,6 +66,7 @@ from tools.get_price_changes import DIRECTIONS as PRICE_DIRECTIONS
 from tools.get_price_changes import get_price_changes
 from tools.get_set_pieces import get_set_pieces
 from tools.get_xpts import get_xpts
+from tools.plan_chips import plan_chips
 from tools.prompts import get_prompt as render_prompt
 from tools.prompts import list_prompts as _list_prompts
 from tools.ratelimit import RateLimiter
@@ -139,6 +145,12 @@ _TOOLS: dict[str, tuple[types.Tool, Callable[[dict], Awaitable[str]]]] = {}
 def _register(tool: types.Tool, handler: Callable[[dict], Awaitable[str]]) -> None:
     _TOOLS[tool.name] = (tool, handler)
 
+
+_TEAM_ID_SCHEMA = {
+    "type": "integer",
+    "minimum": 1,
+    "description": "FPL team ID: the number in the URL of the manager's FPL Points page.",
+}
 
 _register(
     types.Tool(
@@ -545,6 +557,98 @@ _register(
         team=a.get("team"),
         position=a.get("position"),
         limit=a.get("limit"),
+    ),
+)
+
+
+_register(
+    types.Tool(
+        name="plan_transfers",
+        description=(
+            "A transfer plan for a manager's squad over the next 2-8 gameweeks: who to sell and "
+            "buy, in which gameweek, when to save the transfer, and whether a -4 hit is worth it. "
+            "Uses form, points per game, fixtures, availability, budget and the 3-per-club rule. "
+            "Needs the manager's free transfers: FPL does not publish them, so ask, never guess. "
+            "A rough guide, not a forecast. Check injuries with get_live_availability before "
+            "recommending a move."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "team_id": _TEAM_ID_SCHEMA,
+                "free_transfers": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": _pt.MAX_FREE_TRANSFERS,
+                    "description": "Free transfers for the next deadline. Ask the manager.",
+                },
+                "gameweeks": {
+                    "type": "integer",
+                    "minimum": _pt.MIN_GAMEWEEKS,
+                    "maximum": _pt.MAX_GAMEWEEKS,
+                    "description": f"Gameweeks to plan (default {_pt.DEFAULT_GAMEWEEKS}).",
+                },
+            },
+            "required": ["team_id", "free_transfers"],
+        },
+        annotations=_ro("Transfer planner"),
+    ),
+    lambda a: _pt.plan_transfers(
+        team_id=a.get("team_id"),
+        free_transfers=a.get("free_transfers"),
+        gameweeks=a.get("gameweeks"),
+    ),
+)
+
+_register(
+    types.Tool(
+        name="plan_chips",
+        description=(
+            "The best gameweeks to play each Triple Captain, Bench Boost and Free Hit a manager "
+            "has left, ranked from their current squad's fixtures, with blanks and doubles. Says "
+            "when a chip is about to expire. A ranking, not a points forecast. Does not cover "
+            "Wildcard timing."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {"team_id": _TEAM_ID_SCHEMA},
+            "required": ["team_id"],
+        },
+        annotations=_ro("Chip planner"),
+    ),
+    lambda a: plan_chips(team_id=a.get("team_id")),
+)
+
+_register(
+    types.Tool(
+        name="analyse_rivals",
+        description=(
+            "Compare a manager's squad with their nearest rivals in a classic mini-league: points "
+            "gap, captains, chips, and the players only one side has. Needs the league ID; call "
+            "get_league_standings with only team_id to find it. Uses the latest gameweek's squads."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "team_id": _TEAM_ID_SCHEMA,
+                "league_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "League ID: the number in the league's FPL URL.",
+                },
+                "rivals": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": MAX_RIVALS,
+                    "description": f"How many rivals to compare (default {DEFAULT_RIVALS}).",
+                },
+            },
+            "required": ["team_id", "league_id"],
+        },
+        annotations=_ro("Mini-league rivals"),
+    ),
+    lambda a: analyse_rivals(
+        team_id=a.get("team_id"), league_id=a.get("league_id"), rivals=a.get("rivals")
     ),
 )
 
