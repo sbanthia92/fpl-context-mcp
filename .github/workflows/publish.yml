@@ -84,7 +84,13 @@ jobs:
             f && /^## \[/ { exit }
             f { print }
           ' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          # Publishing a release by hand on GitHub also creates the tag that starts this
+          # workflow, so the release may already exist: keep it and just attach the files.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          fi
 
   mcp-registry:
     name: Publish to MCP Registry
