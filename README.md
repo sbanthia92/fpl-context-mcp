@@ -2,7 +2,7 @@
 
 <!-- mcp-name: io.github.sbanthia92/fpl-context-mcp -->
 
-An [MCP](https://modelcontextprotocol.io) server that gives any MCP-capable AI agent live Fantasy Premier League (FPL) data: the current gameweek and deadline, fixtures with difficulty ratings, player stats and match history, any manager's squad and chips, mini-league tables, set-piece takers, price changes, expected points, and injury and suspension flags. **It works with zero setup and needs no database**: it reads the public FPL API directly. It runs locally in Claude Desktop, Claude Code, Cursor, VS Code Copilot, Devin Desktop (formerly Windsurf), Gemini CLI and Codex; ChatGPT and other clients that only accept a URL can connect when you [host it over HTTP](#remote-access-over-http-chatgpt-and-other-url-only-clients).
+An [MCP](https://modelcontextprotocol.io) server that gives any MCP-capable AI agent live Fantasy Premier League (FPL) data: the current gameweek and deadline, fixtures with difficulty ratings, player stats and match history, any manager's squad and chips, mini-league tables, set-piece takers, price changes, expected points, and injury and suspension flags. **It works with zero setup and needs no database**: it reads the public FPL API directly. It runs locally in Claude Desktop, Claude Code, Cursor, VS Code Copilot, Devin Desktop (formerly Windsurf), Gemini CLI, Codex and the ChatGPT desktop app; ChatGPT on the web and other clients that only accept a URL can connect when you [host it over HTTP](#remote-access-over-http-chatgpt-web-and-other-url-only-clients).
 
 | Tool | What it does |
 |---|---|
@@ -32,7 +32,7 @@ Plus three prompts (`captain_pick`, `transfer_plan`, `chip_timing`) that show up
 - [Configuration](#configuration)
 - [Registering with Claude Desktop](#registering-with-claude-desktop)
 - [Other AI clients (local)](#other-ai-clients-local)
-- [Remote access over HTTP (ChatGPT and other URL-only clients)](#remote-access-over-http-chatgpt-and-other-url-only-clients)
+- [Remote access over HTTP (ChatGPT web and other URL-only clients)](#remote-access-over-http-chatgpt-web-and-other-url-only-clients)
 - [Running the server standalone](#running-the-server-standalone)
 - [Verifying connectivity (--check)](#verifying-connectivity---check)
 - [MCP tools reference](#mcp-tools-reference)
@@ -52,7 +52,7 @@ uvx fpl-context-mcp
 
 Register it with your client ([Claude Desktop](#registering-with-claude-desktop) config: `{"mcpServers": {"fpl-context": {"command": "uvx", "args": ["fpl-context-mcp"]}}}`) and ask *"who should I captain this week?"* or *"show Arsenal's next five fixtures"*. That's it: no database, no account, no API key.
 
-For other clients see [Other AI clients](#other-ai-clients-local). For ChatGPT and other URL-only clients, [host it over HTTP](#remote-access-over-http-chatgpt-and-other-url-only-clients).
+For other clients see [Other AI clients](#other-ai-clients-local). For ChatGPT on the web and other URL-only clients, [host it over HTTP](#remote-access-over-http-chatgpt-web-and-other-url-only-clients).
 
 ---
 
@@ -96,7 +96,7 @@ The server needs **no configuration** over stdio. Everything below applies only 
 |---|---|---|
 | `MCP_TRANSPORT` / `MCP_HOST` / `MCP_PORT` (or `PORT`) | `stdio` / `127.0.0.1` / `8000` | Defaults for `--transport` / `--host` / `--port` |
 | `MCP_AUTH_TOKEN` | (empty) | Require `Authorization: Bearer <token>` on `/mcp`. Comma-separate several keys |
-| `MCP_RATE_LIMIT_PER_MIN` | `0` (off) | Per-caller request limit on `/mcp`; see [Remote access](#remote-access-over-http-chatgpt-and-other-url-only-clients) |
+| `MCP_RATE_LIMIT_PER_MIN` | `0` (off) | Per-caller request limit on `/mcp`; see [Remote access](#remote-access-over-http-chatgpt-web-and-other-url-only-clients) |
 | `MCP_CLIENT_IP_HEADER` | (empty) | Header with the real client IP behind a trusted proxy |
 
 ---
@@ -193,7 +193,16 @@ claude mcp add fpl-context -- uvx fpl-context-mcp
 
 If you set this up earlier in `.vscode/mcp.json` (with a `servers` key), move it: VS Code is [removing the agent that reads that file](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) in February 2027.
 
-**OpenAI Codex CLI** — `~/.codex/config.toml`:
+### ChatGPT desktop app and Codex
+
+The ChatGPT desktop app can [run local MCP servers](https://learn.chatgpt.com/docs/extend/mcp), so it needs no hosting (ChatGPT on the web does; see [Remote access](#remote-access-over-http-chatgpt-web-and-other-url-only-clients)):
+
+1. Run `uvx fpl-context-mcp --check` once in a terminal. This downloads the package, so the app's 10-second startup limit isn't spent on it.
+2. In the app, open **Settings** → **MCP servers** → **Add server**.
+3. Enter a name such as `fpl-context`, choose **STDIO**, and give the command `uvx` with the argument `fpl-context-mcp`.
+4. Save, then select **Restart**. Type `/mcp` in the composer to check that it's connected.
+
+The desktop app, Codex CLI and Codex IDE extension share one config file, so you can add it to `~/.codex/config.toml` instead:
 
 ```toml
 [mcp_servers.fpl-context]
@@ -201,15 +210,19 @@ command = "uvx"
 args = ["fpl-context-mcp"]
 ```
 
-**uv not installed?** `pip install fpl-context-mcp`, then use `"command": "fpl-context-mcp"` (no `args`) in any of the configs above.
+### If uv isn't installed
 
-**Your own agent code** — the MCP SDKs (Python, TypeScript) and agent frameworks such as the OpenAI Agents SDK can launch `fpl-context-mcp` as a stdio server, or connect to it over HTTP as below.
+Run `pip install fpl-context-mcp`, then use `"command": "fpl-context-mcp"` (no `args`) in any of the configs above.
+
+### Your own agent code
+
+The MCP SDKs (Python, TypeScript) and agent frameworks such as the OpenAI Agents SDK can launch `fpl-context-mcp` as a stdio server, or connect to it over HTTP as below.
 
 ---
 
-## Remote access over HTTP (ChatGPT and other URL-only clients)
+## Remote access over HTTP (ChatGPT web and other URL-only clients)
 
-Some clients can't launch a local process — they only accept a server URL. That includes **ChatGPT** (on the web: [Plugins](https://chatgpt.com/plugins) → **+** → **Add custom MCP server**) and **custom connectors on claude.ai** ([Connectors](https://claude.ai/customize/connectors) → **Add** → **Add custom connector**). For these, run the server with the streamable HTTP transport on a machine with a public HTTPS address:
+Some clients can't launch a local process — they only accept a server URL. That includes **ChatGPT on the web** ([Plugins](https://chatgpt.com/plugins) → **+** → **Add custom MCP server**) and **custom connectors on claude.ai** ([Connectors](https://claude.ai/customize/connectors) → **Add** → **Add custom connector**). For these, run the server with the streamable HTTP transport on a machine with a public HTTPS address:
 
 ```bash
 MCP_AUTH_TOKEN=some-long-random-string \
@@ -238,7 +251,7 @@ and the OpenAI Agents SDK / Responses API MCP tool (`headers={"Authorization": "
 | `MCP_RATE_LIMIT_PER_MIN` | `0` (off) | Max requests per minute to `/mcp` for each caller (their bearer token, else their IP). Over the limit gets `429` with a `Retry-After` header. One tool call is typically 2-3 requests, so leave headroom (120 is a reasonable start). `/health` is never limited. The counter is in memory, so with several replicas each enforces its own limit. |
 | `MCP_CLIENT_IP_HEADER` | (empty) | Behind a proxy, every request appears to come from the proxy. Set this to the header your proxy fills with the real client IP (`Fly-Client-IP`, `CF-Connecting-IP`, `X-Forwarded-For`). Only do this when the proxy overwrites the header; otherwise callers can fake their IP to dodge the limit. |
 
-> **ChatGPT can't send a static bearer token.** Its custom MCP servers support [OAuth or no authentication](https://developers.openai.com/api/docs/guides/developer-mode), and this server has no OAuth, so for ChatGPT leave `MCP_AUTH_TOKEN` unset or put an OAuth-capable proxy in front. **claude.ai can**: when adding the connector, enter the key as an [API key or request header](https://claude.com/docs/connectors/custom/remote-mcp) (`Authorization: Bearer <token>`). If you run the server open, anyone who finds the URL can use it and spend your server's FPL API traffic, so set the rate limit above. The server logs a warning at startup when it's bound to a non-local address without a token or a rate limit.
+> **ChatGPT on the web can't send a static bearer token.** Its custom MCP servers support [OAuth or no authentication](https://developers.openai.com/api/docs/guides/developer-mode), and this server has no OAuth, so for it leave `MCP_AUTH_TOKEN` unset or put an OAuth-capable proxy in front. **claude.ai can**: when adding the connector, enter the key as an [API key or request header](https://claude.com/docs/connectors/custom/remote-mcp) (`Authorization: Bearer <token>`). If you run the server open, anyone who finds the URL can use it and spend your server's FPL API traffic, so set the rate limit above. The server logs a warning at startup when it's bound to a non-local address without a token or a rate limit.
 
 **Running a public endpoint?** See the [hosting guide](docs/hosting.md): container, proxy setup, auth modes, and a canary that checks the endpoint every 15 minutes.
 
@@ -255,7 +268,7 @@ fpl-context-mcp          # installed from PyPI
 python server.py         # from source
 ```
 
-By default the server communicates over stdio: it is designed to be launched by an MCP client, and running it directly is mainly useful for smoke-testing. To run it as a persistent network service, use `--transport http` (see [Remote access over HTTP](#remote-access-over-http-chatgpt-and-other-url-only-clients)).
+By default the server communicates over stdio: it is designed to be launched by an MCP client, and running it directly is mainly useful for smoke-testing. To run it as a persistent network service, use `--transport http` (see [Remote access over HTTP](#remote-access-over-http-chatgpt-web-and-other-url-only-clients)).
 
 ---
 
@@ -470,7 +483,7 @@ The package ships no data. It fetches it at run time, from your machine, from:
 |---|---|---|
 | Fantasy Premier League API (`fantasy.premierleague.com/api`) | Players, teams, fixtures, match stats, manager squads, mini-league tables, set-piece takers, prices and price predictions, injury/availability news | Unofficial and undocumented; it can change or rate-limit without notice. Responses are cached in memory for a few minutes to keep traffic low. |
 
-**You are responsible for complying with the source's terms of use** for the data you retrieve and, if you [host the server](#remote-access-over-http-chatgpt-and-other-url-only-clients) for other people, serve. This is especially relevant for commercial use and for public deployments. The MIT license below covers this project's code only, not any third-party content it retrieves.
+**You are responsible for complying with the source's terms of use** for the data you retrieve and, if you [host the server](#remote-access-over-http-chatgpt-web-and-other-url-only-clients) for other people, serve. This is especially relevant for commercial use and for public deployments. The MIT license below covers this project's code only, not any third-party content it retrieves.
 
 ---
 

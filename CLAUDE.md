@@ -8,8 +8,8 @@ price changes, expected points, injury/availability) straight from the public FP
 (currently the FPL API). Do not add a publisher-content source without a licence that allows AI use.
 
 Works with any MCP-compatible host: stdio (default) for local clients (Claude Desktop/Code,
-Cursor, VS Code, Gemini CLI, Codex), or `--transport http` (streamable HTTP at `/mcp`) for
-URL-only clients such as ChatGPT connectors. Listed in the official MCP Registry as
+Cursor, VS Code, Gemini CLI, Codex, ChatGPT desktop), or `--transport http` (streamable HTTP at `/mcp`) for
+URL-only clients such as ChatGPT on the web. Listed in the official MCP Registry as
 `io.github.sbanthia92/fpl-context-mcp`.
 
 ## Stack
@@ -121,7 +121,7 @@ through `fpl_client.resolve_team` / `fpl_client.find_player` (which list candida
 `build_http_app(auth_token, rate_limit, client_ip_header)` serves `/mcp` (stateless streamable
 HTTP, optional bearer keys, per-caller rate limit → 429 + `Retry-After`) and an unauthenticated,
 unlimited `/health`. See `docs/hosting.md` for the deployment checklist and `scripts/canary.py` +
-`canary.yml` for monitoring. ChatGPT can't send a bearer key (OAuth or nothing),
+`canary.yml` for monitoring. ChatGPT on the web can't send a bearer key (OAuth or nothing),
 so an endpoint for it must run open, with the rate limit as the protection. claude.ai connectors can
 send one as a request header.
 
