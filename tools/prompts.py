@@ -15,7 +15,7 @@ _CHECK_AVAILABILITY = (
 
 _SQUAD = (
     "My FPL team ID is {team_id}. Call get_manager_squad with it to see my squad, bank, "
-    "free-transfer picture and chips used."
+    "transfers made, and the chips I have used and have left."
 )
 _NO_SQUAD = (
     "I haven't given you my team ID, so ask me for it (or for my squad) if you need it; "
@@ -37,7 +37,8 @@ def _captain_pick(args: dict[str, str]) -> str:
         "3. Call get_xpts (limit 15) to rank candidates, and prefer players from my squad.\n"
         "4. Call get_fixture_run for the top candidates' teams to check the fixture, "
         "home/away and any blank or double gameweek, and get_player_history (with the "
-        "opponent) for how each candidate has done against that side this season.\n"
+        "opponent) for how each candidate has done against that side this season. Call "
+        "get_set_pieces to see who is on penalties and free kicks.\n"
         f"5. {_CHECK_AVAILABILITY}\n\n"
         "Answer with a captain, a vice-captain, and one differential option, each with "
         "one or two sentences of reasoning (expected points, fixture, minutes security). "
@@ -64,7 +65,10 @@ def _transfer_plan(args: dict[str, str]) -> str:
         "the position and a max_price equal to the player's price plus my bank. Prices "
         "from get_manager_squad are market prices, not my selling prices, so treat the "
         "budget as approximate and tell me to confirm it in the FPL app.\n"
-        f"5. {_CHECK_AVAILABILITY}\n\n"
+        f"5. {_CHECK_AVAILABILITY}\n"
+        "6. Call get_price_changes with the names of the players going out and coming in, and "
+        "say if a likely rise or fall is a reason to move early. It is a prediction, so weigh "
+        "it against waiting for injury news.\n\n"
         "Recommend one or two concrete transfers (player out, player in, price, why), say "
         "whether a hit is worth it and what it costs, and name a fallback if the first "
         "choice is flagged before the deadline. Each player in must play the same position "
@@ -85,9 +89,9 @@ def _chip_timing(args: dict[str, str]) -> str:
     )
     return (
         "Help me decide when to play my FPL chips.\n\n"
-        f"1. {_squad_line(args.get('team_id'))} Work out which chips I have already used "
-        "this season. FPL splits some chips into halves of the season, so say what you are "
-        "assuming and ask me if it matters. " + chip_line + "\n"
+        f"1. {_squad_line(args.get('team_id'))} Note which chips I have left "
+        "now, when they expire, and which unlock later: FPL gives one set for each half of the "
+        "season and unused ones are lost. " + chip_line + "\n"
         "2. Call get_current_gameweek for where we are in the season.\n"
         "3. Call get_fixture_run with a long window (gameweeks=10) and no team to find "
         "double gameweeks (good for Bench Boost and Triple Captain) and blank gameweeks "

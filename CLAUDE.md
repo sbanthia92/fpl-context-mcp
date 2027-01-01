@@ -32,7 +32,10 @@ fpl-context-mcp/
     get_player_history.py          # a player's matches this season (vs opponent) + past-season totals
     get_gameweek_stats.py          # every player's stats for one gameweek, ranked
     get_xpts.py                    # baseline expected-points ranking
-    get_manager_squad.py           # manager squad + chips by team ID
+    get_manager_squad.py           # manager squad + chips used/left by team ID
+    get_league_standings.py        # mini-league table by league ID; a manager's leagues by team ID
+    get_set_pieces.py              # penalty / free-kick / corner takers
+    get_price_changes.py           # price moves + FPL's own price predictor
     get_live_availability.py       # live injury/suspension flags
     prompts.py                     # MCP prompts: captain_pick, transfer_plan, chip_timing
     resources.py                   # MCP resource: fpl://glossary
@@ -101,7 +104,10 @@ through `fpl_client.resolve_team` / `fpl_client.find_player` (which list candida
 | `get_player_history` | `element-summary/{id}/` | `history` = this season's matches (filter by opponent / last_n), `history_past` = season totals. **Current-season match data only** — keep the caveat in output and docs |
 | `get_gameweek_stats` | `event/{gw}/live/` | ranked per-gameweek stats; finished GWs cached 1 h, live ones 2 min; labels in-progress GWs |
 | `get_xpts` | bootstrap + `fixtures/` | baseline xPts from per-90 rates × expected minutes × availability × FDR; shown beside `ep_next`. Keep the "baseline, noisy early season" caveat in output and docs |
-| `get_manager_squad` | `entry/{id}/`, `/event/{gw}/picks/`, `/history/` | public endpoints; 404 → "no data for team" |
+| `get_manager_squad` | `entry/{id}/`, `/event/{gw}/picks/`, `/history/` | public endpoints; 404 → "no data for team". Chips left = bootstrap `chips` windows minus chips played inside each window, from the next deadline on; never hardcode the GW19 split |
+| `get_league_standings` | `leagues-classic/{id}/standings/?page_standings=N`, `entry/{id}/` | one page (50) per call; `team_id` alone lists leagues (`league_type` "s" = FPL's own, hidden); no H2H |
+| `get_set_pieces` | bootstrap `elements` `*_order` fields | FPL's listed order; can lag reality |
+| `get_price_changes` | bootstrap `elements` | `cost_change_event` + FPL's Price Change Predictor (`price_change_percent`, `price_change_projections`; offset 0 = next 00:00 UK update, over 100 = change expected). Always describe it as a guide, not a guarantee |
 | `get_live_availability` | bootstrap `elements` | status/chance/news; optional `players` and `statuses` filters; capped at 100 rows |
 
 ### Prompts and resources
@@ -121,15 +127,9 @@ endpoint for them must run open — the rate limit is the protection.
 ## Potential next features
 Ideas only, not committed to. All fit the guardrails: public FPL API, no database, built on
 `tools/fpl_client.py`. Cheapest first.
-- **`get_price_changes`**: risers/fallers and likely movers from bootstrap `elements`
-  (`cost_change_event`, `transfers_in_event`, `transfers_out_event`, `selected_by_percent`). No extra API calls.
-- **`get_set_pieces`**: penalty, corner and free-kick takers per team from bootstrap `elements`
-  (`penalties_order`, `corners_and_indirect_freekicks_order`, `direct_freekicks_order`).
 - **`get_team_strength`**: home/away attack and defence strength table from bootstrap `teams`
   (`strength_*` fields); pairs with `get_fixture_run`.
 - **`get_dream_team`**: team of the week from `dream-team/{gw}/`.
-- **`get_league_standings`**: classic league table by league id from `leagues-classic/{id}/standings/`
-  (page-capped; one request per page).
 - **`get_manager_transfers`**: a manager's transfer history from `entry/{id}/transfers/`; complements `get_manager_squad`.
 - **`compare_players`**: side-by-side stats, form, xPts and next fixtures for 2–4 players, composed from existing helpers.
 - **Differentials**: `search_players` preset or tool for low-ownership, high-form players.

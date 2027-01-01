@@ -10,8 +10,8 @@ A stateless [Model Context Protocol](https://modelcontextprotocol.io) server tha
 assistant live Fantasy Premier League data. It is a thin, read-only adapter over the public,
 unauthenticated FPL API (`https://fantasy.premierleague.com/api/`):
 
-- **9 tools** (gameweek, fixtures, fixture run, player search, player history, gameweek stats,
-  xPts, manager squad, live availability), all annotated read-only.
+- **12 tools** (gameweek, fixtures, fixture run, player search, player history, gameweek stats,
+  xPts, manager squad, mini-league standings, set pieces, price changes, live availability), all annotated read-only.
 - **3 prompts** (`captain_pick`, `transfer_plan`, `chip_timing`) and **1 resource**
   (`fpl://glossary`).
 - **2 transports**: stdio (default, launched by a local client) and streamable HTTP at `/mcp`
@@ -143,7 +143,7 @@ schema and validation cannot drift.
 ### 5.2 FPL client and cache (`tools/fpl_client.py`)
 - One sync `requests.get` run through `asyncio.to_thread`; fixed `User-Agent`, 15 s timeout.
 - **Cache:** module-level dict `path → (monotonic fetch time, data)`.
-- **TTLs:** bootstrap 300 s, fixtures 300 s, manager entry/picks/history 120 s, per-player
+- **TTLs:** bootstrap 300 s, fixtures 300 s, manager entry/picks/history and league tables 120 s, per-player
   history 300 s, finished-gameweek live stats 3600 s, in-progress gameweek 120 s.
 - **Request coalescing:** concurrent callers that miss the cache share one in-flight fetch per
   path (`_inflight`), so a cold start or expiry under load costs FPL one request. The fetch is
@@ -170,6 +170,11 @@ error. Notable computation:
   blanks give 0). Shown next to FPL's own `ep_next`.
 - **`get_fixture_run`** derives average FDR, home/away split and blank/double gameweeks from
   `fixtures/`; with no team it ranks all 20.
+- **`get_manager_squad`** works out chips left from `chips` in bootstrap-static (each chip's valid
+  gameweek window) minus the chips played inside that window, from the next deadline on.
+- **`get_price_changes`** reports FPL's own predictor fields (`price_change_percent`,
+  `price_change_projections`); it makes no prediction itself, and falls back to past moves if FPL
+  stops publishing them.
 - **`get_gameweek_stats`** reads `event/{gw}/live/` and labels in-progress gameweeks.
 
 ### 5.4 Prompts and resources
@@ -225,7 +230,8 @@ supports, and every answer depends on FPL being reachable (mitigated by stale fa
 currently cleared. Publisher content is excluded unless licensed for AI use.
 **Cost.** No news, expert commentary or third-party projections (e.g. no xG models better than
 the baseline). The FPL API is unofficial and undocumented, so fields can change without notice;
-only unauthenticated endpoints are used, which also means no private-league or personal data.
+only unauthenticated endpoints are used, so the tools show only what FPL shows anyone with the
+team or league ID (mini-league tables include manager names).
 
 ### Decision 3: In-memory TTL cache with stale fallback
 **Why.** One `bootstrap-static` download is shared by almost every tool; TTLs of 2 min to 1 h
@@ -351,5 +357,5 @@ Candidate improvements that follow from the trade-offs above (none committed):
 - Moving tool descriptors beside their handlers to slim `server.py`.
 - Namespacing the top-level modules to remove the `server` / `config` collision.
 - OAuth support so connector clients can authenticate rather than run open.
-- New read-only tools listed in CLAUDE.md (price changes, set pieces, team strength, dream team,
-  league standings, manager transfers, compare players).
+- New read-only tools listed in CLAUDE.md (team strength, dream team, manager transfers, compare
+  players).

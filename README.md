@@ -2,7 +2,7 @@
 
 <!-- mcp-name: io.github.sbanthia92/fpl-context-mcp -->
 
-An [MCP](https://modelcontextprotocol.io) server that gives any MCP-capable AI agent live Fantasy Premier League (FPL) data: the current gameweek and deadline, fixtures with difficulty ratings, player stats and match history, any manager's squad and chips, expected points, and injury and suspension flags. **It works with zero setup and needs no database**: it reads the public FPL API directly. It runs locally in Claude Desktop, Claude Code, Cursor, VS Code Copilot, Windsurf, Gemini CLI and Codex; ChatGPT and other clients that only accept a URL can connect when you [host it over HTTP](#remote-access-over-http-chatgpt-and-other-url-only-clients).
+An [MCP](https://modelcontextprotocol.io) server that gives any MCP-capable AI agent live Fantasy Premier League (FPL) data: the current gameweek and deadline, fixtures with difficulty ratings, player stats and match history, any manager's squad and chips, mini-league tables, set-piece takers, price changes, expected points, and injury and suspension flags. **It works with zero setup and needs no database**: it reads the public FPL API directly. It runs locally in Claude Desktop, Claude Code, Cursor, VS Code Copilot, Windsurf, Gemini CLI and Codex; ChatGPT and other clients that only accept a URL can connect when you [host it over HTTP](#remote-access-over-http-chatgpt-and-other-url-only-clients).
 
 | Tool | What it does |
 |---|---|
@@ -13,7 +13,10 @@ An [MCP](https://modelcontextprotocol.io) server that gives any MCP-capable AI a
 | `get_player_history` | A player's matches this season (optionally against one opponent) and their season totals for past seasons |
 | `get_gameweek_stats` | Every player's stats for one gameweek, ranked: top scorers, clean sheets, bonus |
 | `get_xpts` | Estimated expected points for a gameweek by position, team and price, built from underlying stats, expected minutes, availability and fixture difficulty |
-| `get_manager_squad` | A manager's squad, captain, bench, bank, transfers and chips used, from their FPL team ID |
+| `get_manager_squad` | A manager's squad, captain, bench, bank, transfers, chips used and chips left, from their FPL team ID |
+| `get_league_standings` | A mini-league table from its league ID, or the mini-leagues a team ID is in |
+| `get_set_pieces` | Who takes penalties, free kicks and corners for each team |
+| `get_price_changes` | Price rises and falls this gameweek, and who is closest to the next one on FPL's own predictor |
 | `get_live_availability` | Every player's current injury, suspension and availability flags |
 
 Plus three prompts (`captain_pick`, `transfer_plan`, `chip_timing`) that show up as slash commands in clients that support them, and a reference resource (`fpl://glossary`). See [Prompts and resources](#prompts-and-resources).
@@ -360,7 +363,37 @@ Every player with minutes in that gameweek, ranked. A gameweek still in progress
 | `team_id` | integer | The manager's FPL team ID: the number in the URL of their FPL Points page (`fantasy.premierleague.com/entry/<id>/event/<gw>`). |
 | `gameweek` | integer 1-38 | Optional. Defaults to the manager's current gameweek. |
 
-Returns the 15-man squad with captain and vice-captain, bench, bank, squad value, transfers and any hit taken, the chip played that week, and every chip used so far this season. It reads only the public data FPL already shows anyone with the team ID; no login. *"What chips has team 123456 used?"*
+Returns the 15-man squad with captain and vice-captain, bench, bank, squad value, transfers and any hit taken, the chip played that week, every chip used so far this season, and the chips left: which can be played now, when they expire and which unlock later (FPL gives one set for each half of the season). It reads only the public data FPL already shows anyone with the team ID; no login. *"What chips has team 123456 got left?"*
+
+### `get_league_standings`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `league_id` | integer | The number in the league's FPL URL. |
+| `team_id` | integer | Alone: lists that manager's mini-leagues and their IDs. With `league_id`: marks their row. |
+| `page` | integer | Optional. 50 managers per page (default 1). |
+
+Give at least one of `league_id` and `team_id`. The table has rank, places moved, team, manager, gameweek points, total and points behind the leader. Classic leagues only, not head-to-head. *"How is my mini-league looking?"*
+
+### `get_set_pieces`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `team` | string | Optional. That team's full order; omit for the top two of every team. |
+
+Penalty, direct free-kick and corner takers in the order FPL lists them, with injury and suspension flags. FPL's list can lag a real change. *"Who is on penalties for Chelsea?"*
+
+### `get_price_changes`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `direction` | `rise` / `fall` / `both` | Optional (default `both`). |
+| `players` | array of strings | Optional. Check specific players, e.g. `["Saka", "Haaland"]`. |
+| `team` | string | Optional. |
+| `position` | `GKP` / `DEF` / `MID` / `FWD` | Optional. |
+| `limit` | integer | Rows per table (default 10, max 50). |
+
+Prices that moved this gameweek, and the players closest to the next move on FPL's own [Price Change Predictor](https://www.premierleague.com/en/news/4680462/whats-new-in-202627-fantasy-price-change-predictor). Over 100% means a change is expected at the next update (00:00 UK time). It is a guide, not a guarantee. *"Is anyone in my squad about to drop in price?"*
 
 ### `get_live_availability`
 

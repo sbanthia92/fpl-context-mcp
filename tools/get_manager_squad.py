@@ -1,7 +1,7 @@
 """
 MCP tool: get_manager_squad
 
-A manager's FPL squad for a gameweek, plus the chips they've used, looked up by their
+A manager's FPL squad for a gameweek, plus the chips they've used and have left, looked up by their
 public team ID (the number in fantasy.premierleague.com/entry/<id>/...). Uses FPL's
 public entry endpoints; needs no login.
 """
@@ -21,6 +21,50 @@ _CHIP_NAMES = {
 }
 
 _COLUMNS = ["slot", "player", "team", "pos", "price", "pts", "form", "role", "status"]
+
+
+def _chips_left(boot: dict, used: list[dict]) -> list[str]:
+    """
+    Lines saying which chips can still be played, from the next deadline on.
+
+    FPL lists every chip with the gameweeks it is valid for (``chips`` in bootstrap-static),
+    so the two sets a season come from the data: a chip used in one window does not count
+    against the other, and an unused one lapses when its window closes.
+    """
+    windows = boot.get("chips") or []
+    if not windows:
+        return ["Chips left: unknown (FPL is not listing this season's chips)"]
+    upcoming = next((e["id"] for e in boot.get("events", []) if e.get("is_next")), None)
+    if upcoming is None:
+        return ["Chips left: none (no gameweeks left to play)"]
+
+    now: list[str] = []
+    later: dict[tuple[int, int], list[str]] = {}
+    for w in sorted(windows, key=lambda w: (w["start_event"], w["id"])):
+        start, stop = w["start_event"], w["stop_event"]
+        if stop < upcoming:
+            continue
+        spent = sum(1 for c in used if c["name"] == w["name"] and start <= c["event"] <= stop)
+        if spent >= w.get("number", 1):
+            continue
+        name = _CHIP_NAMES.get(w["name"], w["name"])
+        if start <= upcoming:
+            now.append(f"{name} (use by the GW{stop} deadline)")
+        else:
+            later.setdefault((start, stop), []).append(name)
+
+    lines = [f"Chips left for GW{upcoming}: {', '.join(now) or 'none'}"]
+    lines += [f"Chips that unlock later, GW{a}-{b}: {', '.join(n)}" for (a, b), n in later.items()]
+    if any(c["name"] == "freehit" and c["event"] == upcoming - 1 for c in used):
+        lines.append(
+            f"Free Hit was played in GW{upcoming - 1}, and FPL does not allow it two gameweeks "
+            f"in a row, so it can't be used in GW{upcoming}."
+        )
+    lines.append(
+        f"Only one chip can be played per gameweek. A chip already activated for GW{upcoming} is "
+        "not public until the deadline, so it still shows as left."
+    )
+    return lines
 
 
 async def get_manager_squad(team_id: int, gameweek: int | None = None) -> str:
@@ -133,6 +177,7 @@ async def get_manager_squad(team_id: int, gameweek: int | None = None) -> str:
         lines.append(f"Chips used this season: {played}")
     else:
         lines.append("Chips used this season: none")
+    lines += _chips_left(boot, used)
     lines += ["", fpl_client.format_table(_COLUMNS, rows)]
     lines += [
         "",
