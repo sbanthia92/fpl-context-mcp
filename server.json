@@ -2,18 +2,18 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.sbanthia92/fpl-context-mcp",
   "title": "FPL Context",
-  "description": "Live Fantasy Premier League data for AI agents: fixtures, players, squads, injuries. No setup.",
+  "description": "Live Fantasy Premier League data for AI agents: players, squads, mini-leagues, prices, injuries.",
   "repository": {
     "url": "https://github.com/sbanthia92/fpl-context-mcp",
     "source": "github"
   },
-  "version": "0.12.1",
+  "version": "0.12.2",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "fpl-context-mcp",
-      "version": "0.12.1",
+      "version": "0.12.2",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

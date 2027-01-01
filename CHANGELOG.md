@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.12.2] — 2027-01-01
+
+### Changed
+
+- Documentation pass over the README, architecture, hosting guide, `.env.example` and package
+  descriptions: what the prompts do with the 0.12.0 tools, the 6-hour limit on cached data when FPL
+  is down, what a public host logs, and why there is no free-transfer count. No behaviour change.
+- Setup steps that other apps have changed: VS Code now reads `~/.copilot/mcp-config.json`, Windsurf
+  is now Devin Desktop with a new config path, ChatGPT adds servers under Plugins, and claude.ai
+  connectors can send a bearer key (the docs said they couldn't).
+- The README's `uv run` setup from source failed without `--project`; it now includes it.
+- The `xPts` description now mentions the goals-conceded deduction the formula already applied.
+- A test now fails when a tool, prompt or setting is missing from the docs.
+
 ## [0.12.1] — 2027-01-01
 
 ### Fixed

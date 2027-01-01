@@ -1,8 +1,8 @@
 # fpl-context-mcp
 
 Standalone MCP server that exposes live Fantasy Premier League data (gameweek, fixtures with FDR,
-player search and match history, manager squads, expected points, injury/availability) straight
-from the public FPL API. No database, no configuration: `uvx fpl-context-mcp` works out of the box.
+player search and match history, manager squads and chips left, mini-league tables, set-piece takers,
+price changes, expected points, injury/availability) straight from the public FPL API. No database, no configuration: `uvx fpl-context-mcp` works out of the box.
 
 **Licensing guardrail.** Only serve data from sources whose terms permit use through an AI tool
 (currently the FPL API). Do not add a publisher-content source without a licence that allows AI use.
@@ -51,7 +51,7 @@ fpl-context-mcp/
   .env.example
   .github/workflows/
     ci.yml                         # ruff + pytest on Python 3.11–3.13 for pushes to main and PRs
-    publish.yml                    # On v*.*.* tags: PyPI (Trusted Publishing), then GitHub Release (CHANGELOG notes) + MCP Registry (GitHub OIDC)
+    publish.yml                    # On v*.*.* tags: PyPI (Trusted Publishing), then GitHub Release (CHANGELOG notes; attaches files if the release exists) + MCP Registry (GitHub OIDC)
     canary.yml                     # Every 15 min: check MCP_CANARY_URL (skips if unset)
   glama.json                       # Glama directory ownership claim (maintainers)
   server.json                      # MCP Registry metadata (version rewritten from the tag at publish time)
@@ -114,15 +114,16 @@ through `fpl_client.resolve_team` / `fpl_client.find_player` (which list candida
 - `tools/prompts.py`: `captain_pick`, `transfer_plan`, `chip_timing`. Instruction text only
   (no data, so never stale); arguments optional and validated (numeric ids, chip whitelist).
   If you rename or change a tool, update the tool names inside these prompts.
-- `tools/resources.py`: `fpl://glossary` (status codes, FDR, data limits, tool guide). Keep its
+- `tools/resources.py`: `fpl://glossary` (status codes, FDR, chip sets, price progress, data limits, tool guide). Keep its
   tool guide in sync when tools change.
 
 ## HTTP transport and hosting
 `build_http_app(auth_token, rate_limit, client_ip_header)` serves `/mcp` (stateless streamable
 HTTP, optional bearer keys, per-caller rate limit → 429 + `Retry-After`) and an unauthenticated,
 unlimited `/health`. See `docs/hosting.md` for the deployment checklist and `scripts/canary.py` +
-`canary.yml` for monitoring. ChatGPT/claude.ai connectors can't send a bearer key, so a public
-endpoint for them must run open — the rate limit is the protection.
+`canary.yml` for monitoring. ChatGPT can't send a bearer key (OAuth or nothing),
+so an endpoint for it must run open, with the rate limit as the protection. claude.ai connectors can
+send one as a request header.
 
 ## Potential next features
 Ideas only, not committed to. All fit the guardrails: public FPL API, no database, built on
@@ -137,6 +138,9 @@ Ideas only, not committed to. All fit the guardrails: public FPL API, no databas
 - **Hosting**: optional Redis-backed cache and rate limiter for multi-instance deployments; `/metrics` endpoint.
 - **Registry polish**: keep Glama, mcprush and MCP Registry listings in sync after each release (descriptions and tool lists go stale).
 
+Deliberately left out: a manager's free-transfer count. FPL hides transfers already made for the next
+deadline, so it can't be exact.
+
 When one ships, move it into the tool table above and the README, and drop it from this list.
 
 ## Git workflow
@@ -147,7 +151,8 @@ When one ships, move it into the tool table above and the README, and drop it fr
 ## Every PR checklist
 1. Bump the version in `pyproject.toml`, `server.json` and `CHANGELOG.md`
 2. Add a `CHANGELOG.md` entry under the new version
-3. Update `CLAUDE.md` and the README if conventions, architecture, tools or env vars change
+3. Update `CLAUDE.md`, the README and `docs/architecture.md` if conventions, architecture, tools or env
+   vars change (`tests/test_docs.py` fails if a tool, prompt or env var is missing from the docs)
 
 ## Commit conventions
 - `feat:` — new tool
@@ -157,6 +162,8 @@ When one ships, move it into the tool table above and the README, and drop it fr
 - `docs:` — documentation only
 
 ## Known gotchas
+- **PyPI and the MCP Registry show the README and description from the last release**, so docs
+  changes reach those pages only when a new version is published.
 - **MCP Registry ownership marker**: the `<!-- mcp-name: io.github.sbanthia92/fpl-context-mcp -->`
   line at the top of README.md is how the registry verifies the PyPI package. Don't remove it,
   and keep it matching `name` in `server.json`.

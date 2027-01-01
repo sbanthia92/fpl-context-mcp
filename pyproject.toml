@@ -1,7 +1,7 @@
 [project]
 name = "fpl-context-mcp"
-version = "0.12.1"
-description = "MCP server that gives any AI agent live Fantasy Premier League data (gameweek, fixtures, players, match history, manager squads, injuries) straight from the FPL API, with zero setup."
+version = "0.12.2"
+description = "MCP server that gives any AI agent live Fantasy Premier League data (fixtures, players, match history, squads, chips, mini-leagues, set pieces, price changes, injuries) straight from the FPL API, with zero setup."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -15,6 +15,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 requires-python = ">=3.11"
