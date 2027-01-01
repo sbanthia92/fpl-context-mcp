@@ -7,11 +7,12 @@ For setup see the [README](../README.md); for running a public endpoint see
 ## 1. What it is
 
 A stateless [Model Context Protocol](https://modelcontextprotocol.io) server that gives an AI
-assistant live Fantasy Premier League data. It is a thin, read-only adapter over the public,
+assistant live Fantasy Premier League data. It is a read-only adapter over the public,
 unauthenticated FPL API (`https://fantasy.premierleague.com/api/`):
 
 - **15 tools** (gameweek, fixtures, fixture run, player search, player history, gameweek stats,
-  xPts, manager squad, mini-league standings, set pieces, price changes, live availability, transfer planner, chip planner, rival analysis),
+  xPts, manager squad, mini-league standings, set pieces, price changes, live availability, transfer
+  planner, chip planner, rival analysis),
   all annotated read-only.
 - **3 prompts** (`captain_pick`, `transfer_plan`, `chip_timing`) and **1 resource**
   (`fpl://glossary`).
@@ -149,7 +150,7 @@ schema and validation cannot drift.
 ### 5.2 FPL client and cache (`tools/fpl_client.py`)
 - One sync `requests.get` run through `asyncio.to_thread`; fixed `User-Agent`, 15 s timeout.
 - **Cache:** module-level dict `path → (monotonic fetch time, data)`.
-- **TTLs:** bootstrap 300 s, fixtures 300 s, manager entry/picks/history and league tables
+- **TTLs:** bootstrap 300 s, fixtures 300 s, manager entry/picks/history/transfers and league tables
   120 s, per-player history 300 s, finished-gameweek live stats 3600 s, in-progress gameweek 120 s.
 - **Request coalescing:** concurrent callers that miss the cache share one in-flight fetch per
   path (`_inflight`), so a cold start or expiry under load costs FPL one request. The fetch is

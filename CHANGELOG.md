@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.1] — 2027-01-01
+
+### Changed
+
+- Documentation only: the package, registry and contributor descriptions now mention the planners, and
+  the hosting guide says how many FPL requests `analyse_rivals` can make. No behaviour change.
+
 ## [0.13.0] — 2027-01-01
 
 ### Added
