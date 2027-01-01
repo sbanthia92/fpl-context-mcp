@@ -2,7 +2,8 @@
 
 Standalone MCP server that exposes live Fantasy Premier League data (gameweek, fixtures with FDR,
 player search and match history, manager squads and chips left, mini-league tables, set-piece takers,
-price changes, expected points, injury/availability) straight from the public FPL API. No database, no configuration: `uvx fpl-context-mcp` works out of the box.
+price changes, expected points, injury/availability) straight from the public FPL API, plus planners
+built on it (transfers, chips, mini-league rivals). No database, no configuration: `uvx fpl-context-mcp` works out of the box.
 
 **Licensing guardrail.** Only serve data from sources whose terms permit use through an AI tool
 (currently the FPL API). Do not add a publisher-content source without a licence that allows AI use.

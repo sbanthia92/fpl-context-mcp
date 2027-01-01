@@ -79,6 +79,7 @@ also keeps a platform that sleeps idle instances awake.
 - **FPL terms and traffic.** A hosted server sends all callers' requests to FPL from one IP.
   FPL's terms are informal and the API is unofficial. The shared cache keeps traffic low
   (a handful of requests a minute regardless of callers for the common tools), but
-  per-player, per-gameweek, per-manager and per-league requests grow with the number of callers. Keep the project's
+  per-player, per-gameweek, per-manager and per-league requests grow with the number of callers. `analyse_rivals` is the heaviest: up to 13 FPL requests
+  for one call on a cold cache, while the rate limit counts it as one. Keep the project's
   licensing guardrail in mind: only serve data from sources whose terms permit use through
   an AI tool.
